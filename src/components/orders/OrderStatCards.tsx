@@ -1,60 +1,68 @@
 import { ShoppingCart, Truck, FileText, FileCheck, CreditCard } from 'lucide-react'
-import type { OrdersSummaryCounts } from '@/lib/types/database'
+import type { PendingBreakdown, PendingFilter } from '@/hooks/useOrders'
 
 interface OrderStatCardsProps {
-  counts: OrdersSummaryCounts | null
+  breakdown: PendingBreakdown
   loading: boolean
+  activeFilter: PendingFilter
+  onSelect: (filter: PendingFilter) => void
 }
 
-interface StatCardProps {
+interface FilterCardProps {
+  id: string
   label: string
-  value: number | undefined
+  hint: string
+  value: number
   loading: boolean
-  numberColor: string
-  borderLeftColor: string
+  color: string
   icon: React.ReactNode
+  active: boolean
+  onClick: () => void
 }
 
-function StatCard({ label, value, loading, numberColor, borderLeftColor, icon }: StatCardProps) {
+function FilterCard({ id, label, hint, value, loading, color, icon, active, onClick }: FilterCardProps) {
   return (
-    <div
+    <button
+      id={id}
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      title={hint}
       style={{
-        background: 'var(--bg-card)',
+        background: active ? `color-mix(in srgb, ${color} 10%, var(--bg-card))` : 'var(--bg-card)',
         borderRadius: '12px',
-        border: '1px solid var(--border)',
-        borderLeft: `3px solid ${borderLeftColor}`,
-        padding: '20px',
+        border: `1px solid ${active ? color : 'var(--border-color)'}`,
+        borderLeft: `3px solid ${color}`,
+        boxShadow: active ? `0 0 0 3px color-mix(in srgb, ${color} 18%, transparent)` : 'none',
+        padding: '16px 20px',
         display: 'flex',
         flexDirection: 'column',
         gap: '4px',
         minWidth: 0,
         position: 'relative',
+        textAlign: 'left',
+        cursor: 'pointer',
+        transition: 'all 150ms',
       }}
     >
-      <style>{`
-        @keyframes stat-shimmer {
-          0%, 100% { opacity: 0.45; }
-          50%       { opacity: 0.9;  }
-        }
-      `}</style>
-      <p
+      <span
         style={{
           fontSize: '11px',
           fontWeight: 600,
-          color: 'var(--text-muted)',
+          color: active ? color : 'var(--text-muted)',
           textTransform: 'uppercase',
           letterSpacing: '0.07em',
-          margin: 0,
         }}
       >
         {label}
-      </p>
+      </span>
 
       {loading ? (
-        <div
+        <span
           style={{
+            display: 'block',
             width: '60px',
-            height: '32px',
+            height: '28px',
             borderRadius: '6px',
             background: 'var(--bg-subtle)',
             animation: 'stat-shimmer 1.5s ease-in-out infinite',
@@ -62,83 +70,54 @@ function StatCard({ label, value, loading, numberColor, borderLeftColor, icon }:
           }}
         />
       ) : (
-        <p
-          style={{
-            fontSize: '28px',
-            fontWeight: 700,
-            color: numberColor,
-            margin: '4px 0 0',
-            lineHeight: 1,
-          }}
-        >
-          {value ?? 0}
-        </p>
+        <span style={{ fontSize: '26px', fontWeight: 700, color, margin: '4px 0 0', lineHeight: 1 }}>
+          {value}
+        </span>
       )}
 
-      <div
-        style={{
-          position: 'absolute',
-          right: '20px',
-          bottom: '18px',
-          color: borderLeftColor,
-          opacity: 0.4,
-        }}
-      >
+      <span style={{ position: 'absolute', right: '18px', bottom: '16px', color, opacity: active ? 0.7 : 0.35 }}>
         {icon}
-      </div>
-    </div>
+      </span>
+    </button>
   )
 }
 
-export function OrderStatCards({ counts, loading }: OrderStatCardsProps) {
+const CARDS: { filter: PendingFilter; label: string; hint: string; color: string; icon: React.ReactNode }[] = [
+  { filter: 'all', label: 'All Pending', hint: 'Show every pending order', color: 'var(--navy-700)', icon: <ShoppingCart size={22} /> },
+  { filter: 'order_form', label: 'Order Form', hint: 'Pending orders still waiting for the order form', color: '#3B82F6', icon: <FileText size={22} /> },
+  { filter: 'delivery', label: 'Delivery', hint: 'Pending orders not delivered yet', color: 'var(--warning)', icon: <Truck size={22} /> },
+  { filter: 'signed_bill', label: 'Signed Bill', hint: 'Pending orders still waiting for the signed bill', color: '#8B5CF6', icon: <FileCheck size={22} /> },
+  { filter: 'payment', label: 'Payment', hint: 'Pending orders whose bill is not cleared yet', color: 'var(--danger)', icon: <CreditCard size={22} /> },
+]
+
+export function OrderStatCards({ breakdown, loading, activeFilter, onSelect }: OrderStatCardsProps) {
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(5, 1fr)',
-        gap: '16px',
-      }}
-    >
-      <StatCard
-        label="Total Pending"
-        value={counts?.total_pending}
-        loading={loading}
-        numberColor="var(--text-primary)"
-        borderLeftColor="var(--navy-700)"
-        icon={<ShoppingCart size={24} />}
-      />
-      <StatCard
-        label="Pending Delivery"
-        value={counts?.pending_delivery}
-        loading={loading}
-        numberColor="var(--warning)"
-        borderLeftColor="var(--warning)"
-        icon={<Truck size={24} />}
-      />
-      <StatCard
-        label="Pending Forms"
-        value={counts?.pending_forms}
-        loading={loading}
-        numberColor="#3B82F6"
-        borderLeftColor="#3B82F6"
-        icon={<FileText size={24} />}
-      />
-      <StatCard
-        label="Pending Signed"
-        value={counts?.pending_signed}
-        loading={loading}
-        numberColor="#8B5CF6"
-        borderLeftColor="#8B5CF6"
-        icon={<FileCheck size={24} />}
-      />
-      <StatCard
-        label="Pending Payments"
-        value={counts?.pending_payments}
-        loading={loading}
-        numberColor="var(--danger)"
-        borderLeftColor="var(--danger)"
-        icon={<CreditCard size={24} />}
-      />
+    <div>
+      <style>{`
+        @keyframes stat-shimmer {
+          0%, 100% { opacity: 0.45; }
+          50%       { opacity: 0.9;  }
+        }
+      `}</style>
+      <p style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 10px' }}>
+        Pending on
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
+        {CARDS.map(c => (
+          <FilterCard
+            key={c.filter}
+            id={`pending-filter-${c.filter}`}
+            label={c.label}
+            hint={c.hint}
+            value={breakdown[c.filter]}
+            loading={loading}
+            color={c.color}
+            icon={c.icon}
+            active={activeFilter === c.filter}
+            onClick={() => onSelect(c.filter)}
+          />
+        ))}
+      </div>
     </div>
   )
 }

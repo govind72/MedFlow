@@ -41,13 +41,39 @@ export interface RecordPaymentInput {
 
 type OrderFlag = 'order_form_received' | 'signed_bill_received' | 'delivered'
 
+export type OrdersTab = 'All' | 'Pending' | 'Completed'
+export type PendingFilter = 'all' | 'order_form' | 'delivery' | 'signed_bill' | 'payment'
+
+export interface PendingBreakdown {
+  all: number
+  order_form: number
+  delivery: number
+  signed_bill: number
+  payment: number
+}
+
+/** True when the order is still waiting on the given step. */
+export function isPendingOn(order: OrderManagement, filter: PendingFilter): boolean {
+  switch (filter) {
+    case 'order_form': return !order.order_form_received
+    case 'delivery': return !order.delivered
+    case 'signed_bill': return !order.signed_bill_received
+    case 'payment': return !order.bill_cleared
+    default: return true
+  }
+}
+
 interface OperationResult {
   success: boolean
   error?: string
   orderId?: string
 }
 
-export function useOrders(activeTab: 'Pending' | 'Completed', searchQuery: string) {
+export function useOrders(
+  activeTab: OrdersTab,
+  searchQuery: string,
+  pendingFilter: PendingFilter = 'all'
+) {
   const { businessId } = useBusinessContext()
   const [orders, setOrders] = useState<OrderManagement[]>([])
   const [counts, setCounts] = useState<OrdersSummaryCounts | null>(null)
@@ -297,8 +323,25 @@ export function useOrders(activeTab: 'Pending' | 'Completed', searchQuery: strin
   const pendingOrders = useMemo(() => orders.filter(o => o.order_status === 'Pending'), [orders])
   const completedOrders = useMemo(() => orders.filter(o => o.order_status === 'Completed'), [orders])
 
+  const pendingBreakdown = useMemo<PendingBreakdown>(() => ({
+    all: pendingOrders.length,
+    order_form: pendingOrders.filter(o => isPendingOn(o, 'order_form')).length,
+    delivery: pendingOrders.filter(o => isPendingOn(o, 'delivery')).length,
+    signed_bill: pendingOrders.filter(o => isPendingOn(o, 'signed_bill')).length,
+    payment: pendingOrders.filter(o => isPendingOn(o, 'payment')).length,
+  }), [pendingOrders])
+
   const filteredOrders = useMemo(() => {
-    const source = activeTab === 'Pending' ? pendingOrders : completedOrders
+    let source: OrderManagement[]
+    if (activeTab === 'All') {
+      source = orders
+    } else if (activeTab === 'Completed') {
+      source = completedOrders
+    } else {
+      source = pendingFilter === 'all'
+        ? pendingOrders
+        : pendingOrders.filter(o => isPendingOn(o, pendingFilter))
+    }
     const q = searchQuery.trim().toLowerCase()
     if (!q) return source
     return source.filter(o =>
@@ -306,13 +349,14 @@ export function useOrders(activeTab: 'Pending' | 'Completed', searchQuery: strin
       o.customer_name?.toLowerCase().includes(q) ||
       o.customer_city?.toLowerCase().includes(q)
     )
-  }, [activeTab, pendingOrders, completedOrders, searchQuery])
+  }, [activeTab, orders, pendingOrders, completedOrders, pendingFilter, searchQuery])
 
   return {
     orders,
     filteredOrders,
     pendingOrders,
     completedOrders,
+    pendingBreakdown,
     counts,
     loading,
     error,

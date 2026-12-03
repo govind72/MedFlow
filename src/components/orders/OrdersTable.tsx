@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { Pencil, Trash2, Truck, ShoppingCart, CheckCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import type { OrderManagement } from '@/lib/types/database'
+import type { OrdersTab, PendingFilter } from '@/hooks/useOrders'
 import { formatCurrency, formatDate, formatDateLong } from '@/lib/utils/format'
 import { StatusIcon } from '@/components/dashboard/StatusIcon'
 import { PaymentBadge } from '@/components/dashboard/PaymentBadge'
@@ -12,7 +13,8 @@ import type { CustomerType } from '@/lib/utils/format'
 interface OrdersTableProps {
   orders: OrderManagement[]
   loading: boolean
-  activeTab: 'Pending' | 'Completed'
+  activeTab: OrdersTab
+  pendingFilter?: PendingFilter
   onEdit: (order: OrderManagement) => void
   onDelete: (order: OrderManagement) => void
   onSettlePayment: (order: OrderManagement) => void
@@ -23,6 +25,35 @@ interface OrdersTableProps {
 
 const PENDING_HEADERS = ['Bill & Date', 'Customer', 'Logistics', 'Order Form', 'Signed Bill', 'Delivered', 'Clearance', 'Amount', 'Actions']
 const COMPLETED_HEADERS = ['Bill & Date', 'Customer', 'Logistics', 'Completed On', 'Amount', 'Payment', 'Actions']
+const ALL_HEADERS = ['Bill & Date', 'Customer', 'Logistics', 'Status', 'Progress', 'Amount', 'Actions']
+
+/** Header highlighted in the Pending tab when a "pending on" filter is active. */
+const FILTER_HEADER: Record<PendingFilter, string | null> = {
+  all: null,
+  order_form: 'Order Form',
+  delivery: 'Delivered',
+  signed_bill: 'Signed Bill',
+  payment: 'Clearance',
+}
+
+const PENDING_EMPTY: Record<PendingFilter, string> = {
+  all: 'No pending orders',
+  order_form: 'No orders waiting for an order form',
+  delivery: 'No orders waiting for delivery',
+  signed_bill: 'No orders waiting for a signed bill',
+  payment: 'No orders waiting for payment',
+}
+
+function ProgressChip({ label, done }: { label: string; done: boolean }) {
+  return (
+    <span
+      title={`${label}: ${done ? 'done' : 'pending'}`}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '9999px', whiteSpace: 'nowrap', background: done ? 'var(--success-bg, rgba(16,185,129,0.12))' : 'var(--bg-subtle)', color: done ? 'var(--success)' : 'var(--text-muted)', border: `1px solid ${done ? 'transparent' : 'var(--border-color)'}` }}>
+      <span style={{ width: 6, height: 6, borderRadius: '50%', background: done ? 'var(--success)' : 'var(--text-muted)', opacity: done ? 1 : 0.5 }} />
+      {label}
+    </span>
+  )
+}
 
 function SkeletonRow({ cols }: { cols: number }) {
   return (
@@ -37,10 +68,11 @@ function SkeletonRow({ cols }: { cols: number }) {
   )
 }
 
-export function OrdersTable({ orders, loading, activeTab, onEdit, onDelete, onSettlePayment, onToggleFlag, onCompleteOrder, updatingOrderId }: OrdersTableProps) {
+export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all', onEdit, onDelete, onSettlePayment, onToggleFlag, onCompleteOrder, updatingOrderId }: OrdersTableProps) {
   const router = useRouter()
   const isEmpty = !loading && orders.length === 0
-  const headers = activeTab === 'Pending' ? PENDING_HEADERS : COMPLETED_HEADERS
+  const headers = activeTab === 'Pending' ? PENDING_HEADERS : activeTab === 'All' ? ALL_HEADERS : COMPLETED_HEADERS
+  const highlightHeader = activeTab === 'Pending' ? FILTER_HEADER[pendingFilter] : null
   const cols = headers.length
 
   return (
@@ -54,11 +86,11 @@ export function OrdersTable({ orders, loading, activeTab, onEdit, onDelete, onSe
         }
       `}</style>
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', minWidth: activeTab === 'Pending' ? '950px' : '750px', borderCollapse: 'collapse' }}>
+        <table style={{ width: '100%', minWidth: activeTab === 'Pending' ? '950px' : activeTab === 'All' ? '900px' : '750px', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-color)' }}>
               {headers.map(h => (
-                <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>{h}</th>
+                <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, color: h === highlightHeader ? 'var(--teal-500)' : 'var(--text-secondary)', background: h === highlightHeader ? 'var(--teal-50)' : undefined, textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -69,14 +101,16 @@ export function OrdersTable({ orders, loading, activeTab, onEdit, onDelete, onSe
               <tr>
                 <td colSpan={cols}>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '56px 24px', gap: '12px' }}>
-                    {activeTab === 'Pending'
+                    {activeTab !== 'Completed'
                       ? <ShoppingCart size={48} style={{ color: 'var(--text-muted)' }} />
                       : <CheckCircle2 size={48} style={{ color: 'var(--success)', opacity: 0.4 }} />}
                     <p style={{ fontSize: '16px', fontWeight: 500, color: 'var(--text-primary)', margin: 0 }}>
-                      {activeTab === 'Pending' ? 'No pending orders' : 'No completed orders yet'}
+                      {activeTab === 'Pending' ? PENDING_EMPTY[pendingFilter] : activeTab === 'All' ? 'No orders yet' : 'No completed orders yet'}
                     </p>
                     <p style={{ fontSize: '14px', color: 'var(--text-muted)', textAlign: 'center', margin: 0 }}>
-                      {activeTab === 'Pending'
+                      {activeTab === 'Pending' && pendingFilter !== 'all'
+                        ? 'Nothing is stuck at this step right now'
+                        : activeTab !== 'Completed'
                         ? 'Create a new order using the button above'
                         : 'Orders will appear here once all steps are done and payment is received'}
                     </p>
@@ -113,7 +147,7 @@ export function OrdersTable({ orders, loading, activeTab, onEdit, onDelete, onSe
                           {order.customer_city}{order.customer_state ? `, ${order.customer_state}` : ''}
                         </p>
                       )}
-                      {activeTab === 'Pending' && order.customer_type && (
+                      {activeTab !== 'Completed' && order.customer_type && (
                         <CustomerTypeBadge type={order.customer_type as CustomerType} size="sm" />
                       )}
                     </td>
@@ -220,6 +254,62 @@ export function OrdersTable({ orders, loading, activeTab, onEdit, onDelete, onSe
                                 <Trash2 size={15} />
                               </button>
                             </div>
+                          </div>
+                        </td>
+                      </>
+                    ) : activeTab === 'All' ? (
+                      <>
+                        {/* Col 4 — Status */}
+                        <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
+                          {order.order_status === 'Completed' ? (
+                            <>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 600, padding: '3px 10px', borderRadius: '9999px', background: 'var(--success-bg, rgba(16,185,129,0.12))', color: 'var(--success)' }}>
+                                <CheckCircle2 size={12} /> Completed
+                              </span>
+                              {order.completed_at && (
+                                <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '4px 0 0' }}>{formatDate(order.completed_at)}</p>
+                              )}
+                            </>
+                          ) : (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 600, padding: '3px 10px', borderRadius: '9999px', background: 'var(--danger-bg)', color: 'var(--danger-text)' }}>
+                              <ShoppingCart size={12} /> Pending
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Col 5 — Progress */}
+                        <td style={{ padding: '14px 16px' }}>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', maxWidth: '220px' }}>
+                            <ProgressChip label="Form" done={order.order_form_received} />
+                            <ProgressChip label="Delivered" done={order.delivered} />
+                            <ProgressChip label="Signed" done={order.signed_bill_received} />
+                            <ProgressChip label="Paid" done={order.bill_cleared} />
+                          </div>
+                        </td>
+
+                        {/* Col 6 — Amount */}
+                        <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
+                          <p style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{formatCurrency(order.total_amount)}</p>
+                          <div style={{ marginTop: '4px' }}><PaymentBadge status={order.payment_status} /></div>
+                        </td>
+
+                        {/* Col 7 — Actions */}
+                        <td style={{ padding: '14px 16px' }}>
+                          <div style={{ display: 'flex', gap: '4px' }}>
+                            {order.order_status === 'Pending' && (
+                              <button type="button" onClick={() => onEdit(order)} title="Edit order"
+                                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-muted)', transition: 'all 150ms' }}
+                                onMouseEnter={e => { e.currentTarget.style.background = 'var(--teal-50)'; e.currentTarget.style.color = 'var(--teal-500)' }}
+                                onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-muted)' }}>
+                                <Pencil size={15} />
+                              </button>
+                            )}
+                            <button type="button" onClick={() => onDelete(order)} title="Delete order"
+                              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-muted)', transition: 'all 150ms' }}
+                              onMouseEnter={e => { e.currentTarget.style.background = 'var(--danger-bg)'; e.currentTarget.style.color = 'var(--danger)' }}
+                              onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-muted)' }}>
+                              <Trash2 size={15} />
+                            </button>
                           </div>
                         </td>
                       </>

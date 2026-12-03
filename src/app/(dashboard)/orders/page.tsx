@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { ShoppingCart, CheckCircle2, Search, XCircle } from 'lucide-react'
+import { ShoppingCart, CheckCircle2, Search, XCircle, ListOrdered } from 'lucide-react'
 import { toast } from 'sonner'
-import { useOrders } from '@/hooks/useOrders'
+import { useOrders, type OrdersTab, type PendingFilter } from '@/hooks/useOrders'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import type { OrderManagement } from '@/lib/types/database'
 import type { CreateOrderFormData } from '@/components/orders/CreateOrderModal'
@@ -19,7 +19,8 @@ export default function OrdersPage() {
   const { businessId, userId, businessName } = useBusinessContext()
 
   // Tabs & search
-  const [activeTab, setActiveTab] = useState<'Pending' | 'Completed'>('Pending')
+  const [activeTab, setActiveTab] = useState<OrdersTab>('Pending')
+  const [pendingFilter, setPendingFilter] = useState<PendingFilter>('all')
   const [searchQuery, setSearchQuery] = useState('')
 
   // Modal state
@@ -35,7 +36,8 @@ export default function OrdersPage() {
     filteredOrders,
     pendingOrders,
     completedOrders,
-    counts,
+    orders,
+    pendingBreakdown,
     loading,
     fetchOrders,
     createOrder,
@@ -44,7 +46,7 @@ export default function OrdersPage() {
     completeOrder,
     deleteOrder,
     recordPayment,
-  } = useOrders(activeTab, searchQuery)
+  } = useOrders(activeTab, searchQuery, pendingFilter)
 
   // ── Handlers ───────────────────────────────────────────────────────────────
   async function handleCreateOrder(data: CreateOrderFormData) {
@@ -153,8 +155,20 @@ export default function OrdersPage() {
     setSaving(false)
   }
 
-  const pendingCount = counts?.total_pending ?? pendingOrders.length
+  const pendingCount = pendingOrders.length
   const completedCount = completedOrders.length
+  const allCount = orders.length
+
+  function selectTab(tab: OrdersTab) {
+    setActiveTab(tab)
+    if (tab !== 'Pending') setPendingFilter('all')
+  }
+
+  const TABS: { id: OrdersTab; label: string; count: number; color: string; icon: React.ReactNode }[] = [
+    { id: 'All', label: 'All Orders', count: allCount, color: 'var(--navy-700)', icon: <ListOrdered size={16} /> },
+    { id: 'Pending', label: 'Pending Orders', count: pendingCount, color: 'var(--danger)', icon: <ShoppingCart size={16} /> },
+    { id: 'Completed', label: 'Completed Orders', count: completedCount, color: 'var(--success)', icon: <CheckCircle2 size={16} /> },
+  ]
   const noun = filteredOrders.length === 1 ? 'order' : 'orders'
 
   return (
@@ -177,33 +191,37 @@ export default function OrdersPage() {
         </button>
       </div>
 
-      {/* Stat cards */}
-      <div style={{ marginTop: '24px' }}>
-        <OrderStatCards counts={counts} loading={loading} />
+      {/* Tabs */}
+      <div role="tablist" aria-label="Order status" style={{ display: 'flex', gap: '12px', marginTop: '24px', flexWrap: 'wrap' }}>
+        {TABS.map(tab => {
+          const active = activeTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              id={`tab-${tab.id.toLowerCase()}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => selectTab(tab.id)}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', borderRadius: '12px', border: `1.5px solid ${active ? tab.color : 'var(--border-color)'}`, background: active ? tab.color : 'var(--bg-card)', color: active ? '#ffffff' : 'var(--text-secondary)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', transition: 'all 150ms' }}>
+              {tab.icon}
+              {tab.label} ({tab.count})
+            </button>
+          )
+        })}
       </div>
 
-      {/* Tab toggle */}
-      <div style={{ display: 'flex', gap: '12px', marginTop: '24px', flexWrap: 'wrap' }}>
-        {/* Pending tab */}
-        <button
-          id="tab-pending"
-          type="button"
-          onClick={() => setActiveTab('Pending')}
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 28px', borderRadius: '12px', border: `1.5px solid ${activeTab === 'Pending' ? 'var(--danger)' : 'var(--border-color)'}`, background: activeTab === 'Pending' ? 'var(--danger)' : 'var(--bg-card)', color: activeTab === 'Pending' ? '#ffffff' : 'var(--text-secondary)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', transition: 'all 150ms' }}>
-          <ShoppingCart size={16} />
-          Pending Orders ({pendingCount})
-        </button>
-
-        {/* Completed tab */}
-        <button
-          id="tab-completed"
-          type="button"
-          onClick={() => setActiveTab('Completed')}
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 28px', borderRadius: '12px', border: `1.5px solid ${activeTab === 'Completed' ? 'var(--success)' : 'var(--border-color)'}`, background: activeTab === 'Completed' ? 'var(--success)' : 'var(--bg-card)', color: activeTab === 'Completed' ? '#ffffff' : 'var(--text-secondary)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', transition: 'all 150ms' }}>
-          <CheckCircle2 size={16} />
-          Completed Orders ({completedCount})
-        </button>
-      </div>
+      {/* Pending-on filters — only in the Pending tab */}
+      {activeTab === 'Pending' && (
+        <div style={{ marginTop: '20px' }}>
+          <OrderStatCards
+            breakdown={pendingBreakdown}
+            loading={loading}
+            activeFilter={pendingFilter}
+            onSelect={setPendingFilter}
+          />
+        </div>
+      )}
 
       {/* Search + count */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginTop: '16px', flexWrap: 'wrap' }}>
@@ -240,6 +258,7 @@ export default function OrdersPage() {
           orders={filteredOrders}
           loading={loading}
           activeTab={activeTab}
+          pendingFilter={pendingFilter}
           onEdit={order => { setSelectedOrder(order); setEditModalOpen(true) }}
           onDelete={order => { setSelectedOrder(order); setDeleteDialogOpen(true) }}
           onSettlePayment={order => { setSelectedOrder(order); setSettlementModalOpen(true) }}
