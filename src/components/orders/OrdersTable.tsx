@@ -76,7 +76,7 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
   const cols = headers.length
 
   return (
-    <div style={{ background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)', overflow: 'hidden' }}>
+    <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-color)', boxShadow: '0 1px 2px rgba(15,23,42,0.05)', overflow: 'hidden' }}>
       <style>{`
         @keyframes ord-shimmer { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.9; } }
         @keyframes pulse-complete {

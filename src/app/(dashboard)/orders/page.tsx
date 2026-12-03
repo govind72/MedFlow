@@ -1,7 +1,8 @@
 'use client'
 
+import { PageHeader } from '@/components/layout/PageHeader'
 import { useEffect, useState } from 'react'
-import { ShoppingCart, CheckCircle2, Search, XCircle, ListOrdered } from 'lucide-react'
+import { Plus, ShoppingCart, CheckCircle2, Search, XCircle, ListOrdered } from 'lucide-react'
 import { toast } from 'sonner'
 import { useOpenFromQuery } from '@/hooks/useOpenFromQuery'
 import { useOrders, type OrdersTab, type PendingFilter } from '@/hooks/useOrders'
@@ -175,8 +176,8 @@ export default function OrdersPage() {
   }
 
   const TABS: { id: OrdersTab; label: string; count: number; color: string; icon: React.ReactNode }[] = [
-    { id: 'All', label: 'All Orders', count: allCount, color: 'var(--navy-700)', icon: <ListOrdered size={16} /> },
-    { id: 'Pending', label: 'Pending Orders', count: pendingCount, color: 'var(--danger)', icon: <ShoppingCart size={16} /> },
+    { id: 'All', label: 'All Orders', count: allCount, color: 'var(--teal-500)', icon: <ListOrdered size={16} /> },
+    { id: 'Pending', label: 'Pending Orders', count: pendingCount, color: 'var(--warning)', icon: <ShoppingCart size={16} /> },
     { id: 'Completed', label: 'Completed Orders', count: completedCount, color: 'var(--success)', icon: <CheckCircle2 size={16} /> },
   ]
   const noun = filteredOrders.length === 1 ? 'order' : 'orders'
@@ -184,22 +185,17 @@ export default function OrdersPage() {
   return (
     <div>
       {/* Page header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
-        <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Orders</h1>
-          <p style={{ fontSize: '14px', color: 'var(--text-muted)', marginTop: '4px' }}>Track each order from order form to payment</p>
-        </div>
-        <button
-          id="new-order-btn"
-          type="button"
-          onClick={() => setCreateModalOpen(true)}
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '10px', border: 'none', background: 'var(--teal-500)', color: '#ffffff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', flexShrink: 0 }}
-          onMouseEnter={e => e.currentTarget.style.background = 'var(--teal-400)'}
-          onMouseLeave={e => e.currentTarget.style.background = 'var(--teal-500)'}>
-          <ShoppingCart size={18} />
-          New Order
-        </button>
-      </div>
+      <PageHeader
+        icon={ShoppingCart}
+        title="Orders"
+        subtitle="Track each order from order form to payment"
+        actions={
+          <button id="new-order-btn" type="button" onClick={() => setCreateModalOpen(true)} className="btn-primary">
+            <Plus size={18} aria-hidden="true" />
+            New Order
+          </button>
+        }
+      />
 
       {/* Tabs */}
       <div role="tablist" aria-label="Order status" style={{ display: 'flex', gap: '12px', marginTop: '24px', flexWrap: 'wrap' }}>
@@ -213,7 +209,7 @@ export default function OrdersPage() {
               role="tab"
               aria-selected={active}
               onClick={() => selectTab(tab.id)}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', borderRadius: '12px', border: `1.5px solid ${active ? tab.color : 'var(--border-color)'}`, background: active ? tab.color : 'var(--bg-card)', color: active ? '#ffffff' : 'var(--text-secondary)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', transition: 'all 150ms' }}>
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', borderRadius: '12px', border: `1.5px solid ${active ? tab.color : 'var(--border-color)'}`, background: active ? `color-mix(in srgb, ${tab.color} 10%, var(--bg-card))` : 'var(--bg-card)', boxShadow: active ? `0 0 0 3px color-mix(in srgb, ${tab.color} 15%, transparent)` : 'none', color: active ? 'var(--text-primary)' : 'var(--text-secondary)', fontSize: '14px', fontWeight: active ? 700 : 500, cursor: 'pointer', transition: 'all 150ms' }}>
               {tab.icon}
               {tab.label} ({tab.count})
             </button>
@@ -243,8 +239,8 @@ export default function OrdersPage() {
             placeholder="Search by order ID, customer or bill..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full outline-none"
-            style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '10px 14px 10px 38px', fontSize: '14px', color: 'var(--text-primary)', width: '100%', boxSizing: 'border-box', paddingRight: searchQuery ? '36px' : '14px' }}
+            className="search-pill w-full outline-none"
+            style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border-color)', borderRadius: '16px', padding: '10px 14px 10px 38px', fontSize: '14px', color: 'var(--text-primary)', width: '100%', boxSizing: 'border-box', paddingRight: searchQuery ? '36px' : '14px' }}
             onFocus={e => e.currentTarget.style.borderColor = 'var(--teal-500)'}
             onBlur={e => e.currentTarget.style.borderColor = 'var(--border-color)'}
           />

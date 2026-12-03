@@ -75,7 +75,7 @@ export function Sidebar({ open = false, onClose, onOpenSearch }: SidebarProps) {
     .slice(0, 2)
 
   const roleBadgeColors: Record<string, string> = {
-    owner: 'var(--teal-500)',
+    owner: '#7DD3C0',
     admin: 'var(--warning)',
     staff: 'var(--text-muted)',
   }
@@ -86,9 +86,9 @@ export function Sidebar({ open = false, onClose, onOpenSearch }: SidebarProps) {
       aria-label="Main navigation"
       className={`fixed inset-y-0 left-0 z-40 flex flex-col shrink-0 h-screen overflow-y-auto transition-transform duration-200 ease-out lg:static lg:translate-x-0 ${open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}
       style={{
-        width: '260px',
+        width: '256px',
         background: 'var(--navy-900)',
-        borderRight: '1px solid rgba(255,255,255,0.06)',
+        borderRight: '1px solid var(--navy-800)',
       }}
     >
       {/* ── Top: Logo + Business ─────────────────────────── */}
@@ -108,7 +108,7 @@ export function Sidebar({ open = false, onClose, onOpenSearch }: SidebarProps) {
         ) : (
           <div
             className="flex items-center justify-center w-10 h-10 rounded-xl shrink-0"
-            style={{ background: 'var(--teal-500)' }}
+            style={{ background: 'var(--sidebar-active)' }}
           >
             <svg
               width="20"
@@ -119,7 +119,7 @@ export function Sidebar({ open = false, onClose, onOpenSearch }: SidebarProps) {
             >
               <rect x="3" y="9" width="18" height="6" rx="3" fill="white" opacity="0.9" />
               <rect x="3" y="9" width="9" height="6" rx="3" fill="white" />
-              <line x1="12" y1="9" x2="12" y2="15" stroke="var(--teal-500)" strokeWidth="1.5" />
+              <line x1="12" y1="9" x2="12" y2="15" stroke="var(--sidebar-active)" strokeWidth="1.5" />
             </svg>
           </div>
         )}
@@ -179,8 +179,8 @@ export function Sidebar({ open = false, onClose, onOpenSearch }: SidebarProps) {
         {NAV_ITEMS.filter((g) => !('adminOnly' in g && g.adminOnly) || userRole === 'owner' || userRole === 'admin').map(({ section, items }) => (
           <div key={section}>
             <p
-              className="px-3 mb-2 text-[11px] font-medium"
-              style={{ color: 'var(--navy-text-muted)', opacity: 0.8 }}
+              className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider"
+              style={{ color: 'var(--navy-text-muted)' }}
             >
               {section}
             </p>
@@ -193,16 +193,9 @@ export function Sidebar({ open = false, onClose, onOpenSearch }: SidebarProps) {
                       href={href}
                       onClick={onClose}
                       aria-current={active ? 'page' : undefined}
-                      className={`sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium relative${active ? ' is-active' : ''}`}
+                      className={`sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium relative${active ? ' is-active' : ''}`}
                     >
-                      {/* Active indicator bar */}
-                      {active && (
-                        <span
-                          className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full"
-                          style={{ background: 'var(--teal-400)' }}
-                        />
-                      )}
-                      <Icon size={17} className="shrink-0" />
+                      <Icon size={16} className="shrink-0" aria-hidden="true" />
                       {label}
                     </Link>
                   </li>
@@ -248,7 +241,7 @@ export function Sidebar({ open = false, onClose, onOpenSearch }: SidebarProps) {
             </p>
             {/* Role badge */}
             <span
-              className="inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md capitalize mt-0.5"
+              className="inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded-md capitalize mt-0.5"
               style={{
                 background: 'rgba(255,255,255,0.07)',
                 color: roleBadgeColors[userRole] ?? 'var(--text-muted)',

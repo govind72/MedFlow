@@ -115,7 +115,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center px-4" style={{ paddingTop: '12vh' }}>
-      <div aria-hidden="true" onClick={onClose} className="absolute inset-0" style={{ background: 'rgba(15,28,46,0.5)' }} />
+      <div aria-hidden="true" onClick={onClose} className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.4)' }} />
       <div
         role="dialog"
         aria-modal="true"

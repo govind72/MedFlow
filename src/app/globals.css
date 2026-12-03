@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-dm-sans);
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-dm-sans);
+  --font-heading: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -39,6 +39,11 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-primary-dark: var(--primary-dark);
+  --color-primary-accent: var(--primary-accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -50,79 +55,98 @@
 
 :root {
   /* ── Shadcn base variables ────────────────────────────── */
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: oklch(0.985 0.005 180);
+  --foreground: oklch(0.2 0.03 200);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.2 0.03 200);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.2 0.03 200);
+  --primary: #0d7377;
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --secondary: oklch(0.95 0.02 185);
+  --secondary-foreground: oklch(0.2 0.03 200);
+  --muted: oklch(0.96 0.01 185);
+  --muted-foreground: oklch(0.45 0.03 200);
+  --accent: oklch(0.92 0.04 145);
+  --accent-foreground: oklch(0.2 0.03 200);
+  --destructive: oklch(0.55 0.22 25);
+  --border: oklch(0.9 0.02 185);
+  --input: oklch(0.9 0.02 185);
+  --ring: #0d7377;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.22 0.06 200);
+  --sidebar-foreground: oklch(0.95 0.01 180);
+  --sidebar-primary: oklch(0.55 0.15 160);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.3 0.05 200);
+  --sidebar-accent-foreground: oklch(0.95 0.01 180);
+  --sidebar-border: oklch(0.3 0.04 200);
+  --sidebar-ring: oklch(0.55 0.15 160);
 
-  /* ── MedFlow Design Tokens ────────────────────────────── */
+  /* ── MedFlow tokens (HMS design language) ───────────────
+     Names kept from the first design so every screen picks up the new look. */
 
-  /* Navy */
-  --navy-950: #0F1C2E;
-  --navy-900: #162335;
-  --navy-800: #1E3248;
-  --navy-700: #243C57;
-  --navy-text: #E2EAF4;
-  --navy-text-muted: #8BA3BC;
+  /* Brand teal */
+  --primary-dark: #0a5c5f;
+  --primary-accent: #14919b;
 
-  /* Teal */
-  --teal-500: #0EA5A0;
-  --teal-400: #0BBFBA;
-  --teal-50: #E0F7F6;
-  --teal-text: #085F5C;
+  /* Sidebar (dark teal); the old "navy" names now point here */
+  --navy-950: #001a1c;
+  --navy-900: #002225;
+  --navy-800: #023538;
+  --navy-700: #0b4245;
+  --navy-text: #E8F1EF;
+  --navy-text-muted: #9FB9B7;
+  --sidebar-active: #008B52;
 
-  /* Semantic */
-  --success: #10B981;
-  --success-bg: #D1FAE5;
-  --success-text: #065F46;
+  /* Teal scale: 500 = primary, 400 = hover (primary-dark), 50 = tint */
+  --teal-500: #0d7377;
+  --teal-400: #0a5c5f;
+  --teal-50: #E6F3F3;
+  --teal-text: #0a5c5f;
 
-  --warning: #F59E0B;
-  --warning-bg: #FEF3C7;
-  --warning-text: #92400E;
+  /* Status: emerald, amber, rose, sky */
+  --success: #059669;
+  --success-bg: #ECFDF5;
+  --success-text: #047857;
 
-  --danger: #EF4444;
-  --danger-bg: #FEE2E2;
-  --danger-text: #991B1B;
+  --warning: #D97706;
+  --warning-bg: #FFFBEB;
+  --warning-text: #B45309;
+
+  --danger: #E11D48;
+  --danger-bg: #FFF1F2;
+  --danger-text: #BE123C;
+
+  --info: #0284C7;
+  --info-bg: #F0F9FF;
+  --info-text: #0369A1;
 
   /* Surfaces */
-  --bg-page: #F8FAFC;
+  --bg-page: #F7FBFA;
   --bg-card: #FFFFFF;
-  --bg-subtle: #F1F5F9;
+  --bg-subtle: #F8FAFC;
   --border-color: #E2E8F0;
   --border-md: #CBD5E1;
 
-  /* Text */
-  --text-primary: #0F172A;
+  /* Text: slate 800 / 600 / 500 (500 is the lightest colour allowed for text) */
+  --text-primary: #1E293B;
   --text-secondary: #475569;
-  --text-muted: #94A3B8;
+  --text-muted: #64748B;
+
+  /* Charts: never the brand teal */
+  --viz-blue: #2a78d6;
+  --viz-orange: #eb6834;
+  --viz-aqua: #1baf7a;
+  --viz-yellow: #eda100;
+  --viz-magenta: #e87ba4;
+  --viz-axis: #94a3b8;
+  --viz-grid: #e2e8f0;
 }
 
 .dark {
@@ -164,7 +188,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    font-family: var(--font-dm-sans), system-ui, sans-serif;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     background: var(--bg-page);
     color: var(--text-primary);
   }
@@ -233,24 +257,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .skip-link:focus { top: 12px; }
 
-/* Sidebar navigation */
+/* Sidebar navigation: filled green-teal active item */
 .sidebar-link {
   color: var(--navy-text-muted);
-  transition: background-color 150ms, color 150ms;
+  transition: background-color 200ms, color 200ms;
 }
-.sidebar-link:hover { background: rgba(255, 255, 255, 0.05); color: var(--navy-text); }
-.sidebar-link.is-active { background: rgba(14, 165, 160, 0.12); color: var(--teal-400); }
-.sidebar-link.is-active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 3px;
-  height: 20px;
-  transform: translateY(-50%);
-  border-radius: 0 3px 3px 0;
-  background: var(--teal-400);
-}
+.sidebar-link:hover { background: var(--navy-800); color: var(--navy-text); }
+.sidebar-link.is-active { background: var(--sidebar-active); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
 .sidebar-search {
   color: var(--navy-text-muted);
   background: rgba(255, 255, 255, 0.04);
@@ -286,7 +299,7 @@ tbody tr { transition: background-color 120ms; }
   color: var(--text-primary);
   transition: border-color 150ms, box-shadow 150ms, transform 150ms;
 }
-.quick-action:hover { border-color: var(--teal-500); box-shadow: 0 6px 18px -10px rgba(14, 165, 160, 0.6); }
+.quick-action:hover { border-color: var(--teal-500); box-shadow: 0 6px 18px -10px rgba(13, 115, 119, 0.6); }
 .quick-action:active { transform: translateY(1px); }
 .quick-action-icon { background: var(--teal-50); color: var(--teal-500); }
 .quick-action-hint { color: var(--text-muted); }
@@ -315,11 +328,47 @@ tbody tr { transition: background-color 120ms; }
   transition: border-color 120ms, box-shadow 120ms;
 }
 .form-input::placeholder { color: var(--text-muted); }
-.form-input:focus, .form-input:focus-visible { outline: none; border-color: var(--teal-500); box-shadow: 0 0 0 3px rgba(14, 165, 160, 0.14); }
+.form-input:focus, .form-input:focus-visible { outline: none; border-color: var(--teal-500); box-shadow: 0 0 0 3px rgba(13, 115, 119, 0.14); }
 .form-input.has-error { border-color: var(--danger); }
-.form-input.has-error:focus { box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14); }
+.form-input.has-error:focus { box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14); }
 textarea.form-input { resize: none; line-height: 1.4; }
 .form-popup-close { color: var(--text-muted); transition: background-color 120ms; }
 .form-popup-close:hover { background: var(--bg-subtle); color: var(--text-primary); }
 .form-popup-cancel { color: var(--text-secondary); transition: background-color 120ms; }
 .form-popup-cancel:hover { background: var(--border-color); }
+
+/* ── HMS design language: shared pieces ─────────────────── */
+.page-fade { animation: page-fade 200ms ease-out; }
+@keyframes page-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 40px; padding: 0 16px; border-radius: 12px;
+  background: var(--teal-500); color: #fff; font-size: 14px; font-weight: 700;
+  box-shadow: 0 4px 6px -1px rgba(13, 115, 119, 0.25);
+  transition: background-color 200ms, box-shadow 200ms;
+}
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-primary:disabled { opacity: 0.7; cursor: not-allowed; }
+.btn-outline {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 40px; padding: 0 14px; border-radius: 12px;
+  background: var(--bg-card); color: var(--text-secondary); font-size: 14px; font-weight: 600;
+  border: 1px solid var(--border-color);
+  transition: background-color 200ms, border-color 200ms;
+}
+.btn-outline:hover { background: var(--bg-subtle); border-color: var(--border-md); }
+
+.micro-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+
+/* List tables: slate header band, soft row hover */
+thead tr { background: rgba(248, 250, 252, 0.7); }
+tbody tr:hover { background-color: rgba(248, 250, 252, 0.7); }
+
+/* Pill search bar: slate fill that turns white with a soft teal ring on focus */
+.search-pill:focus, .search-pill:focus-visible {
+  outline: none;
+  background: var(--bg-card) !important;
+  border-color: var(--teal-500) !important;
+  box-shadow: 0 0 0 4px rgba(13, 115, 119, 0.1) !important;
+}

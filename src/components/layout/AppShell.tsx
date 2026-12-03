@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-hidden="true"
           onClick={closeMenu}
           className="fixed inset-0 z-30 lg:hidden"
-          style={{ background: 'rgba(15,28,46,0.45)' }}
+          style={{ background: 'rgba(0,0,0,0.4)' }}
         />
       )}
 
@@ -83,7 +83,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 sm:p-6 outline-none">
-          {children}
+          <div key={pathname} className="page-fade mx-auto max-w-7xl 2xl:max-w-[1600px] pb-20">
+            {children}
+          </div>
         </main>
       </div>
 

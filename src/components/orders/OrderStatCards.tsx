@@ -30,7 +30,7 @@ function FilterCard({ id, label, hint, value, loading, color, icon, active, onCl
       title={hint}
       style={{
         background: active ? `color-mix(in srgb, ${color} 10%, var(--bg-card))` : 'var(--bg-card)',
-        borderRadius: '12px',
+        borderRadius: '16px',
         border: `1px solid ${active ? color : 'var(--border-color)'}`,
         borderLeft: `3px solid ${color}`,
         boxShadow: active ? `0 0 0 3px color-mix(in srgb, ${color} 18%, transparent)` : 'none',

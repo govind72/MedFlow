@@ -1,7 +1,8 @@
 'use client'
 
+import { PageHeader } from '@/components/layout/PageHeader'
 import { useEffect, useCallback, useState } from 'react'
-import { IndianRupee, Package, CheckCircle, TrendingUp, AlertCircle, RefreshCw } from 'lucide-react'
+import { LayoutDashboard, IndianRupee, Package, CheckCircle, TrendingUp, AlertCircle, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import type { DashboardSummary, OrderManagement } from '@/lib/types/database'
@@ -147,27 +148,26 @@ export default function DashboardPage() {
   // ── KPIs ─────────────────────────────────────────────────────────────────
   const loading = summaryLoading
   const kpis = [
-    { title: 'Total outstanding', value: summary ? formatCurrency(summary.total_outstanding) : '—', subtitle: 'Unpaid across all customers', icon: <IndianRupee size={20} style={{ color: 'var(--danger)' }} />, iconBg: 'var(--danger-bg)', variant: 'default' as const },
-    { title: 'Pending orders', value: summary ? summary.pending_orders_count : '—', subtitle: 'Still waiting on a step', icon: <Package size={20} style={{ color: 'var(--warning)' }} />, iconBg: 'var(--warning-bg)', variant: 'default' as const },
-    { title: 'Completed orders', value: summary ? summary.completed_orders_count : '—', subtitle: 'Delivered, signed and paid', icon: <CheckCircle size={20} style={{ color: 'var(--success)' }} />, iconBg: 'var(--success-bg)', variant: 'default' as const },
-    { title: 'Collected in total', value: summary ? formatCurrency(summary.collected_revenue) : '—', subtitle: `${formatCurrency(collectedThisMonth)} this month`, icon: <TrendingUp size={20} style={{ color: '#ffffff' }} />, iconBg: 'rgba(255,255,255,0.20)', variant: 'highlight' as const },
+    { title: 'Total outstanding', value: summary ? formatCurrency(summary.total_outstanding) : '—', subtitle: 'Unpaid across all customers', icon: <IndianRupee size={18} />, accent: 'var(--danger)', accentBg: 'var(--danger-bg)' },
+    { title: 'Pending orders', value: summary ? summary.pending_orders_count : '—', subtitle: 'Still waiting on a step', icon: <Package size={18} />, accent: 'var(--warning)', accentBg: 'var(--warning-bg)' },
+    { title: 'Completed orders', value: summary ? summary.completed_orders_count : '—', subtitle: 'Delivered, signed and paid', icon: <CheckCircle size={18} />, accent: 'var(--success)', accentBg: 'var(--success-bg)' },
+    { title: 'Collected in total', value: summary ? formatCurrency(summary.collected_revenue) : '—', subtitle: `${formatCurrency(collectedThisMonth)} this month`, icon: <TrendingUp size={18} />, accent: 'var(--teal-500)', accentBg: 'var(--teal-50)' },
   ]
 
   return (
-    <div className="mx-auto" style={{ maxWidth: 1400 }}>
+    <div>
       {/* ── Greeting ─────────────────────────────────────────────── */}
-      <div>
-        <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
-          {greeting(now)}, {firstName}
-        </h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
+      <PageHeader
+        icon={LayoutDashboard}
+        title={<>{greeting(now)}, {firstName}</>}
+        subtitle={<>
           {new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)}.
           {' '}
           {ordersLoading ? 'Checking your orders…' : pendingOrders.length === 0
             ? 'No orders are waiting on anything.'
             : `${pendingOrders.length} ${pendingOrders.length === 1 ? 'order is' : 'orders are'} waiting on a step.`}
-        </p>
-      </div>
+        </>}
+      />
 
       {/* ── Quick actions (open as popups) ───────────────────────── */}
       <div className="mt-5">
@@ -189,17 +189,16 @@ export default function DashboardPage() {
       )}
 
       {/* ── KPIs ─────────────────────────────────────────────────── */}
-      <div className="mt-5 grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+      <div className="mt-5 grid gap-2.5 grid-cols-2 xl:grid-cols-4">
         {kpis.map(card => (
           <KpiCard
             key={card.title}
             title={card.title}
             value={card.value}
             subtitle={card.subtitle}
-            icon={card.variant === 'default'
-              ? <span className="flex items-center justify-center w-10 h-10 rounded-full" style={{ background: card.iconBg }}>{card.icon}</span>
-              : card.icon}
-            variant={card.variant}
+            icon={card.icon}
+            accent={card.accent}
+            accentBg={card.accentBg}
             loading={loading}
           />
         ))}

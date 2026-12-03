@@ -29,7 +29,7 @@ export function FormPopup({
   const titleId = `${formId}-title`
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
-      <div aria-hidden="true" onClick={onClose} className="absolute inset-0" style={{ background: 'rgba(15,28,46,0.5)' }} />
+      <div aria-hidden="true" onClick={onClose} className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.4)' }} />
       <div
         role="dialog"
         aria-modal="true"
@@ -44,7 +44,7 @@ export function FormPopup({
             </span>
           )}
           <div className="flex-1 min-w-0">
-            <h2 id={titleId} className="text-[17px] font-semibold" style={{ color: 'var(--text-primary)' }}>{title}</h2>
+            <h2 id={titleId} className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>{title}</h2>
             {subtitle && <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>{subtitle}</p>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="form-popup-close flex items-center justify-center w-9 h-9 rounded-lg shrink-0">

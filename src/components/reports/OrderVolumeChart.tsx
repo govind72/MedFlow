@@ -43,7 +43,7 @@ function CustomTooltip({ active, payload, label }: {
 
 export function OrderVolumeChart({ data, loading }: OrderVolumeChartProps) {
   return (
-    <div style={{ background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)', padding: '20px 24px' }}>
+    <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-color)', boxShadow: '0 1px 2px rgba(15,23,42,0.05)', padding: '20px 24px' }}>
       <div style={{ marginBottom: '20px' }}>
         <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Order Volume</h3>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>Orders placed per period — pending vs completed</p>
@@ -78,11 +78,11 @@ export function OrderVolumeChart({ data, loading }: OrderVolumeChartProps) {
               iconSize={10}
               wrapperStyle={{ fontSize: '12px', paddingTop: '16px' }}
             />
-            <Bar dataKey="pending" name="Pending" fill="#F97316" radius={[4, 4, 0, 0]}>
-              {data.map((_, i) => <Cell key={i} fill="#F97316" fillOpacity={0.85} />)}
+            <Bar dataKey="pending" name="Pending" fill="#eb6834" radius={[4, 4, 0, 0]}>
+              {data.map((_, i) => <Cell key={i} fill="#eb6834" fillOpacity={0.85} />)}
             </Bar>
-            <Bar dataKey="completed" name="Completed" fill="#10B981" radius={[4, 4, 0, 0]}>
-              {data.map((_, i) => <Cell key={i} fill="#10B981" fillOpacity={0.85} />)}
+            <Bar dataKey="completed" name="Completed" fill="#1baf7a" radius={[4, 4, 0, 0]}>
+              {data.map((_, i) => <Cell key={i} fill="#1baf7a" fillOpacity={0.85} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer>

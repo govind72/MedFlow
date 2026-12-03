@@ -10,17 +10,17 @@ export function DashCard({ title, description, action, children, className }: {
 }) {
   return (
     <section
-      className={`rounded-2xl flex flex-col ${className ?? ''}`}
+      className={`rounded-2xl flex flex-col overflow-hidden shadow-sm ${className ?? ''}`}
       style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
     >
-      <header className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
+      <header className="flex items-start justify-between gap-3 px-5 py-3" style={{ background: 'rgba(248,250,252,0.5)', borderBottom: '1px solid var(--border-color)' }}>
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text-primary)' }}>{title}</h2>
+          <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>{title}</h2>
           {description && <p className="mt-0.5 text-[13px]" style={{ color: 'var(--text-muted)' }}>{description}</p>}
         </div>
         {action}
       </header>
-      <div className="flex-1 px-5 pb-5">{children}</div>
+      <div className="flex-1 px-5 py-4">{children}</div>
     </section>
   )
 }

@@ -80,7 +80,7 @@ export function ReportSummaryCards({ data, loading }: ReportSummaryCardsProps) {
 
         return (
           <div key={c.label}
-            style={{ background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)', borderLeft: `3px solid ${c.borderLeft}`, padding: '20px 20px 18px', display: 'flex', flexDirection: 'column', gap: '10px', position: 'relative', overflow: 'hidden' }}>
+            style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-color)', boxShadow: '0 1px 2px rgba(15,23,42,0.05)', borderTop: `4px solid ${c.borderLeft}`, padding: '20px 20px 18px', display: 'flex', flexDirection: 'column', gap: '10px', position: 'relative', overflow: 'hidden' }}>
             {/* Icon */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 40, height: 40, borderRadius: '10px', background: c.bg, color: c.color }}>
               {c.icon}

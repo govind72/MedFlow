@@ -63,7 +63,7 @@ export function CustomerTable({
 
   return (
     <div
-      className="rounded-xl overflow-hidden"
+      className="rounded-2xl overflow-hidden shadow-sm"
       style={{
         background: 'var(--bg-card)',
         border: '1px solid var(--border-color)',

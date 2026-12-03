@@ -1,7 +1,8 @@
 'use client'
 
+import { PageHeader } from '@/components/layout/PageHeader'
 import { useCallback, useEffect, useState } from 'react'
-import { Building2, Lock, Tags, Truck, Users, AlertTriangle } from 'lucide-react'
+import { Settings, Building2, Lock, Tags, Truck, Users, AlertTriangle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { useLookups } from '@/contexts/LookupsContext'
@@ -57,8 +58,7 @@ export default function SettingsPage() {
 
   return (
     <div style={{ maxWidth: 1000 }}>
-      <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Settings</h1>
-      <p style={{ fontSize: '14px', color: 'var(--text-muted)', marginTop: '4px' }}>Customise the lists and details MedFlow uses across your business.</p>
+      <PageHeader icon={Settings} title="Settings" subtitle="Customise the lists and details MedFlow uses across your business." />
 
       {!loading && !settingsReady && (
         <div role="alert" style={{ display: 'flex', gap: '12px', marginTop: '20px', padding: '14px 16px', borderRadius: '10px', background: 'var(--warning-bg, #FEF3C7)', border: '1px solid var(--warning)', color: 'var(--text-primary)' }}>

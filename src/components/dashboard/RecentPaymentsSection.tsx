@@ -114,7 +114,7 @@ export function RecentPaymentsSection({ embedded = false }: { embedded?: boolean
       {/* Card */}
       <div style={embedded
         ? { margin: '0 -20px', borderTop: '1px solid var(--border-color)', overflow: 'hidden' }
-        : { background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)', overflow: 'hidden' }}>
+        : { background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-color)', boxShadow: '0 1px 2px rgba(15,23,42,0.05)', overflow: 'hidden' }}>
         {loading ? (
           <div style={{ padding: '0 20px' }}>
             {Array.from({ length: 4 }).map((_, i) => <ShimmerRow key={i} />)}

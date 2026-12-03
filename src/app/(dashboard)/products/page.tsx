@@ -1,7 +1,8 @@
 'use client'
 
+import { PageHeader } from '@/components/layout/PageHeader'
 import { useState } from 'react'
-import { Plus, Search, XCircle } from 'lucide-react'
+import { Package, Plus, Search, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { useOpenFromQuery } from '@/hooks/useOpenFromQuery'
 import { useProducts } from '@/hooks/useProducts'
@@ -101,34 +102,17 @@ export default function ProductsPage() {
   return (
     <div>
       {/* ── Page header ────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1
-            className="text-2xl font-bold"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            Products
-          </h1>
-          <p
-            className="mt-1 text-sm"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            Manage medicines and pricing across all categories
-          </p>
-        </div>
-
-        <button
-          id="add-product-btn"
-          onClick={() => setAddModalOpen(true)}
-          className="flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-all shrink-0"
-          style={{ background: 'var(--teal-500)', color: '#ffffff' }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--teal-400)')}
-          onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--teal-500)')}
-        >
-          <Plus size={18} />
-          Add Product
-        </button>
-      </div>
+      <PageHeader
+        icon={Package}
+        title="Products"
+        subtitle="Manage medicines and pricing across all categories"
+        actions={
+          <button id="add-product-btn" type="button" onClick={() => setAddModalOpen(true)} className="btn-primary">
+            <Plus size={18} aria-hidden="true" />
+            Add Product
+          </button>
+        }
+      />
 
       {/* ── Category tabs ──────────────────────────────────────── */}
       <div className="mt-6">
@@ -155,11 +139,11 @@ export default function ProductsPage() {
             placeholder="Search by name, salt, brand..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full outline-none transition-all"
+            className="search-pill w-full outline-none transition-all"
             style={{
-              background: 'var(--bg-card)',
+              background: 'var(--bg-subtle)',
               border: '1px solid var(--border-color)',
-              borderRadius: '8px',
+              borderRadius: '16px',
               padding: '10px 14px 10px 38px',
               fontSize: '14px',
               color: 'var(--text-primary)',

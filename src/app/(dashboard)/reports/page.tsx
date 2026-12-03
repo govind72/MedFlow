@@ -1,5 +1,6 @@
 'use client'
 
+import { PageHeader } from '@/components/layout/PageHeader'
 import { useState, useEffect, useCallback } from 'react'
 import { BarChart2, Calendar, CalendarRange } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -232,17 +233,7 @@ export default function ReportsPage() {
 
 
       {/* ── Page Header ─── */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: '10px', background: 'var(--teal-500)' }}>
-              <BarChart2 size={20} color="#ffffff" />
-            </div>
-            <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Reports</h1>
-          </div>
-          <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: 0 }}>Revenue, orders and collections over time</p>
-        </div>
-      </div>
+      <PageHeader icon={BarChart2} title="Reports" subtitle="Revenue, orders and collections over time" />
 
       {/* ── Time Filter Bar ─── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '24px', flexWrap: 'wrap' }}>

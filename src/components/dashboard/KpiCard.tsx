@@ -5,96 +5,53 @@ interface KpiCardProps {
   value: string | number
   subtitle: string
   icon: ReactNode
-  variant?: 'default' | 'highlight'
+  /** Colour of the top accent bar and icon chip. Defaults to the brand teal. */
+  accent?: string
+  /** Tint behind the icon. Defaults to the light teal. */
+  accentBg?: string
   loading?: boolean
 }
 
+/** One KPI tile: white card, coloured top bar, tinted icon chip, big value. */
 export function KpiCard({
   title,
   value,
   subtitle,
   icon,
-  variant = 'default',
+  accent = 'var(--teal-500)',
+  accentBg = 'var(--teal-50)',
   loading = false,
 }: KpiCardProps) {
-  const isHighlight = variant === 'highlight'
-
   return (
     <div
-      className="rounded-xl p-6 flex flex-col"
-      style={{
-        background: isHighlight
-          ? 'linear-gradient(135deg, var(--teal-500) 0%, var(--teal-400) 100%)'
-          : 'var(--bg-card)',
-        border: isHighlight ? 'none' : '1px solid var(--border-color)',
-        boxShadow: isHighlight
-          ? '0 4px 24px rgba(14,165,160,0.25)'
-          : '0 1px 3px rgba(0,0,0,0.04)',
-      }}
+      className="relative overflow-hidden rounded-2xl p-5 flex flex-col shadow-sm"
+      style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
     >
-      {/* Top row: title + icon */}
-      <div className="flex items-center justify-between">
+      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: accent }} />
+      <div className="flex items-center justify-between gap-3">
+        <span className="micro-label">{title}</span>
         <span
-          className="text-sm font-medium"
-          style={{ color: isHighlight ? 'rgba(255,255,255,0.85)' : 'var(--text-secondary)' }}
-        >
-          {title}
-        </span>
-
-        {/* Icon container */}
-        <div
-          className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-          style={{
-            background: isHighlight ? 'rgba(255,255,255,0.20)' : undefined,
-          }}
+          aria-hidden="true"
+          className="flex items-center justify-center w-9 h-9 rounded-xl shrink-0"
+          style={{ background: accentBg, color: accent }}
         >
           {icon}
-        </div>
+        </span>
       </div>
 
-      {/* Value */}
       {loading ? (
-        <div className="mt-3 space-y-2">
-          <div
-            className="h-8 rounded-lg"
-            style={{
-              width: '65%',
-              background: isHighlight ? 'rgba(255,255,255,0.20)' : 'var(--bg-subtle)',
-              animation: 'kpi-shimmer 1.5s ease-in-out infinite',
-            }}
-          />
-          <div
-            className="h-4 rounded"
-            style={{
-              width: '80%',
-              background: isHighlight ? 'rgba(255,255,255,0.15)' : 'var(--bg-subtle)',
-              animation: 'kpi-shimmer 1.5s ease-in-out infinite 0.2s',
-            }}
-          />
+        <div className="mt-3 space-y-2 animate-pulse">
+          <div className="h-7 rounded-lg" style={{ width: '60%', background: 'var(--bg-subtle)' }} />
+          <div className="h-4 rounded" style={{ width: '80%', background: 'var(--bg-subtle)' }} />
         </div>
       ) : (
         <>
-          <p
-            className="mt-3 text-3xl font-bold leading-none tracking-tight"
-            style={{ color: isHighlight ? '#ffffff' : 'var(--text-primary)' }}
-          >
+          <p className="mt-2 text-2xl font-bold leading-tight tracking-tight tabular-nums" style={{ color: 'var(--text-primary)' }}>
             {value}
           </p>
-          <p
-            className="mt-1.5 text-[13px]"
-            style={{ color: isHighlight ? 'rgba(255,255,255,0.70)' : 'var(--text-muted)' }}
-          >
-            {subtitle}
-          </p>
+          <p className="mt-1 text-[13px]" style={{ color: 'var(--text-muted)' }}>{subtitle}</p>
         </>
       )}
-
-      <style>{`
-        @keyframes kpi-shimmer {
-          0%, 100% { opacity: 0.5; }
-          50%       { opacity: 1;   }
-        }
-      `}</style>
     </div>
   )
 }

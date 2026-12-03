@@ -37,13 +37,13 @@ function CustomLabel({ cx, cy, total }: { cx?: number; cy?: number; total: numbe
 export function PaymentStatusChart({ paid, partiallyPaid, unpaid, loading }: PaymentStatusChartProps) {
   const total = paid + partiallyPaid + unpaid
   const data = [
-    { name: 'Paid',           value: paid,          color: '#10B981' },
-    { name: 'Partially Paid', value: partiallyPaid,  color: '#F97316' },
-    { name: 'Unpaid',         value: unpaid,         color: '#EF4444' },
+    { name: 'Paid',           value: paid,          color: '#1baf7a' },
+    { name: 'Partially Paid', value: partiallyPaid,  color: '#eda100' },
+    { name: 'Unpaid',         value: unpaid,         color: '#eb6834' },
   ].filter(d => d.value > 0)
 
   return (
-    <div style={{ background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)', padding: '20px 24px' }}>
+    <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-color)', boxShadow: '0 1px 2px rgba(15,23,42,0.05)', padding: '20px 24px' }}>
       <div style={{ marginBottom: '8px' }}>
         <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Payment Status</h3>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>Breakdown of order payment states</p>
@@ -86,9 +86,9 @@ export function PaymentStatusChart({ paid, partiallyPaid, unpaid, loading }: Pay
           {/* Summary row */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginTop: '8px' }}>
             {[
-              { label: 'Paid', value: paid, color: '#10B981', bg: '#D1FAE5' },
-              { label: 'Partial', value: partiallyPaid, color: '#F97316', bg: '#FFEDD5' },
-              { label: 'Unpaid', value: unpaid, color: '#EF4444', bg: '#FEE2E2' },
+              { label: 'Paid', value: paid, color: '#1baf7a', bg: '#D1FAE5' },
+              { label: 'Partial', value: partiallyPaid, color: '#eda100', bg: '#FEF3C7' },
+              { label: 'Unpaid', value: unpaid, color: '#eb6834', bg: '#FFEDD5' },
             ].map(({ label, value, color, bg }) => (
               <div key={label} style={{ background: bg, borderRadius: '8px', padding: '8px 10px', textAlign: 'center' }}>
                 <p style={{ fontSize: '18px', fontWeight: 700, color, margin: 0 }}>{value}</p>

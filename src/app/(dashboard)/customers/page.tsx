@@ -1,8 +1,9 @@
 'use client'
 
+import { PageHeader } from '@/components/layout/PageHeader'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search, XCircle, UserPlus } from 'lucide-react'
+import { Search, XCircle, UserPlus, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { useOpenFromQuery } from '@/hooks/useOpenFromQuery'
 import { createClient } from '@/lib/supabase/client'
@@ -155,29 +156,17 @@ export default function CustomersPage() {
   return (
     <div>
       {/* Page header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
-            Customers
-          </h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
-            Pharmacies, hospitals and clinics that buy from {businessName}
-          </p>
-        </div>
-
-        <button
-          id="add-customer-btn"
-          type="button"
-          onClick={() => setAddModalOpen(true)}
-          className="flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-all shrink-0"
-          style={{ background: 'var(--teal-500)', color: '#ffffff', border: 'none', cursor: 'pointer' }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--teal-400)')}
-          onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--teal-500)')}
-        >
-          <UserPlus size={18} />
-          Add Customer
-        </button>
-      </div>
+      <PageHeader
+        icon={Users}
+        title="Customers"
+        subtitle={`Pharmacies, hospitals and clinics that buy from ${businessName}`}
+        actions={
+          <button id="add-customer-btn" type="button" onClick={() => setAddModalOpen(true)} className="btn-primary">
+            <UserPlus size={18} aria-hidden="true" />
+            Add Customer
+          </button>
+        }
+      />
 
       {/* Type tabs */}
       <div className="mt-6">
@@ -256,11 +245,11 @@ export default function CustomersPage() {
             placeholder="Search customers..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full outline-none transition-all"
+            className="search-pill w-full outline-none transition-all"
             style={{
-              background: 'var(--bg-card)',
+              background: 'var(--bg-subtle)',
               border: '1px solid var(--border-color)',
-              borderRadius: '8px',
+              borderRadius: '16px',
               padding: '10px 14px 10px 38px',
               fontSize: '14px',
               color: 'var(--text-primary)',
