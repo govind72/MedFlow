@@ -1,6 +1,8 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { useBusinessContext } from '@/contexts/BusinessContext'
 import { Pencil, Trash2, Truck, ShoppingCart, CheckCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import type { OrderManagement, OrderStep } from '@/lib/types/database'
 import { BUILTIN_FLAG, isStepDone, stepKey } from '@/lib/orderSteps'
@@ -57,6 +59,8 @@ function SkeletonRow({ cols }: { cols: number }) {
 
 export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all', onEdit, onDelete, onSettlePayment, onToggleFlag, onToggleStep, steps, onCompleteOrder, updatingOrderId }: OrdersTableProps) {
   const router = useRouter()
+  const { userRole } = useBusinessContext()
+  const isAdmin = userRole === 'owner' || userRole === 'admin'
   const isEmpty = !loading && orders.length === 0
   const pendingHeaders = ['Bill & Date', 'Customer', 'Logistics', ...steps.map(st => st.name), 'Amount', 'Actions']
   const headers = activeTab === 'Pending' ? pendingHeaders : activeTab === 'All' ? ALL_HEADERS : COMPLETED_HEADERS
@@ -135,6 +139,14 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
                       {(order.customer_city || order.customer_state) && (
                         <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0' }}>
                           {order.customer_city}{order.customer_state ? `, ${order.customer_state}` : ''}
+                        </p>
+                      )}
+                      {order.staff_name && (
+                        <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0' }}>
+                          MR{' '}
+                          {isAdmin && order.staff_id
+                            ? <Link href={`/staff/${order.staff_id}`} className="product-link font-semibold" style={{ fontSize: '12px' }}>{order.staff_name}</Link>
+                            : <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{order.staff_name}</span>}
                         </p>
                       )}
                       {activeTab !== 'Completed' && order.customer_type && (

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { BadgePercent } from 'lucide-react'
 import { Field, TextInput, FormSection } from '@/components/ui/form-popup'
 import { createClient } from '@/lib/supabase/client'
@@ -33,7 +33,7 @@ type MrInfo = { name: string; rate: number; rateFrom: 'customer' | 'staff' } | n
  * The MR's commission on one bill: their usual rate, a different % or a
  * fixed ₹ amount. Earned as the bill is collected. Owners and admins only.
  */
-export function BillCommission({ customerId, orderId, total, value, onChange, error }: {
+export function BillCommission({ customerId, orderId, total, value, onChange, error, Section }: {
   customerId: string | null
   /** When editing: load the bill's own MR and commission. */
   orderId?: string | null
@@ -41,6 +41,8 @@ export function BillCommission({ customerId, orderId, total, value, onChange, er
   value: BillCommissionValue
   onChange: (v: BillCommissionValue) => void
   error?: string | null
+  /** Wraps the block; given a section, the block also shows while no customer is picked or the MR is loading. */
+  Section?: ComponentType<{ title: string; children: ReactNode }>
 }) {
   const { userRole } = useBusinessContext()
   const isAdmin = userRole === 'owner' || userRole === 'admin'
@@ -75,13 +77,16 @@ export function BillCommission({ customerId, orderId, total, value, onChange, er
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin, customerId, orderId])
 
-  if (!isAdmin || !customerId || mr === undefined) return null
+  if (!isAdmin) return null
+  const Wrap = Section ?? FormSection
+  const note = (text: string) => <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>{text}</p>
+  if (!customerId || mr === undefined) {
+    if (!Section) return null
+    return <Wrap title="MR commission">{note(customerId ? 'Checking this customer’s MR…' : 'Pick a customer to see their MR and commission.')}</Wrap>
+  }
   if (mr === null) {
-    return (
-      <p className="text-[12.5px]" style={{ color: 'var(--text-muted)' }}>
-        This customer has no MR, so this bill earns no commission. Assign one from the customer’s Credit Terms &amp; MR.
-      </p>
-    )
+    const text = 'This customer has no MR, so this bill earns no commission. You can assign one from the customer’s profile.'
+    return Section ? <Wrap title="MR commission">{note(text)}</Wrap> : note(text)
   }
 
   const t = Number.isFinite(total) ? total : 0
@@ -96,7 +101,7 @@ export function BillCommission({ customerId, orderId, total, value, onChange, er
   ]
 
   return (
-    <FormSection title="MR commission">
+    <Wrap title="MR commission">
       <div className="grid gap-3">
         <p className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>
           <BadgePercent size={14} aria-hidden="true" className="inline -mt-0.5 mr-1" style={{ color: 'var(--teal-500)' }} />
@@ -130,6 +135,6 @@ export function BillCommission({ customerId, orderId, total, value, onChange, er
           </p>
         )}
       </div>
-    </FormSection>
+    </Wrap>
   )
 }

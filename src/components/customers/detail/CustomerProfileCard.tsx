@@ -33,7 +33,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 export function CustomerProfileCard({ customer: c, mr, creditDays, creditLimit, isAdmin, onEdit, onToggleStatus, onTerms, onAssignMr }: {
   customer: Customer
   /** The customer's MR and the rate they earn here, when one is assigned. */
-  mr: { name: string; rate: number } | null
+  mr: { id: string; name: string; rate: number } | null
   creditDays: number | null
   creditLimit: number | null
   isAdmin: boolean
@@ -134,7 +134,7 @@ export function CustomerProfileCard({ customer: c, mr, creditDays, creditLimit, 
           </div>
           <dl className="grid gap-1.5 text-[13.5px]">
             <Item label="MR">
-              {mr ? <>{mr.name} <span style={{ color: 'var(--text-muted)' }}>({mr.rate}%)</span></> : <span style={{ color: 'var(--text-muted)' }}>None</span>}
+              {mr ? <>{isAdmin ? <Link href={`/staff/${mr.id}`} className="product-link font-semibold" title={`Open ${mr.name}’s profile`}>{mr.name}</Link> : mr.name} <span style={{ color: 'var(--text-muted)' }}>({mr.rate}%)</span></> : <span style={{ color: 'var(--text-muted)' }}>None</span>}
               {isAdmin && (
                 <button type="button" className="btn-outline mt-1.5" style={{ height: 32, padding: '0 10px', fontSize: 13 }} onClick={onAssignMr}>
                   <UserRoundCheck size={14} aria-hidden="true" />{mr ? 'Change MR' : 'Assign MR'}

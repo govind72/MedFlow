@@ -259,6 +259,9 @@ export interface OrderManagement {
   logistics_company_id?: string | null
   logistics_service_id?: string | null
   logistics_service_name?: string | null
+  /** The bill's MR, from orders.staff_id (staff migration). */
+  staff_id?: string | null
+  staff_name?: string | null
   /** Done/not done for each custom order step, keyed by step id. */
   step_progress?: Record<string, boolean>
 }

@@ -58,26 +58,28 @@ export function isPendingOn(order: OrderManagement, filter: PendingFilter, steps
   return step ? !isStepDone(order, step) : false
 }
 
-type OrderExtras = { logistics_company_id: string | null; logistics_service_id: string | null; logistics_service_name: string | null; step_progress: Record<string, boolean> }
+type OrderExtras = { logistics_company_id: string | null; logistics_service_id: string | null; logistics_service_name: string | null; staff_id: string | null; staff_name: string | null; step_progress: Record<string, boolean> }
 
 /** Columns the order view doesn't have yet: partner and service ids, and custom step ticks. */
 async function fetchOrderExtras(supabase: ReturnType<typeof createClient>, businessId: string, orderId?: string) {
-  let ordersQ = supabase.from('orders').select('id, logistics_company_id, logistics_service_id').eq('business_id', businessId)
+  let ordersQ = supabase.from('orders').select('id, logistics_company_id, logistics_service_id, staff_id').eq('business_id', businessId)
   let progressQ = supabase.from('order_step_progress').select('order_id, step_id, done').eq('business_id', businessId)
   if (orderId) { ordersQ = ordersQ.eq('id', orderId); progressQ = progressQ.eq('order_id', orderId) }
-  const [ordersRes, servicesRes, progressRes] = await Promise.all([
+  const [ordersRes, servicesRes, progressRes, staffRes] = await Promise.all([
     ordersQ,
     supabase.from('logistics_services').select('id, name').eq('business_id', businessId),
     progressQ,
+    supabase.from('staff').select('id, name').eq('business_id', businessId),
   ])
   // Before the migration these tables/columns don't exist: fall back quietly.
-  let rows = ordersRes.data as { id: string; logistics_company_id: string | null; logistics_service_id: string | null }[] | null
+  let rows = ordersRes.data as { id: string; logistics_company_id: string | null; logistics_service_id: string | null; staff_id?: string | null }[] | null
   if (ordersRes.error) {
     let q = supabase.from('orders').select('id, logistics_company_id').eq('business_id', businessId)
     if (orderId) q = q.eq('id', orderId)
     const { data } = await q
     rows = ((data ?? []) as { id: string; logistics_company_id: string | null }[]).map(r => ({ ...r, logistics_service_id: null }))
   }
+  const staffName = new Map(((staffRes.data ?? []) as { id: string; name: string }[]).map(s => [s.id, s.name]))
   const serviceName = new Map(((servicesRes.data ?? []) as { id: string; name: string }[]).map(s => [s.id, s.name]))
   const progress = new Map<string, Record<string, boolean>>()
   for (const r of (progressRes.data ?? []) as { order_id: string; step_id: string; done: boolean }[]) {
@@ -89,6 +91,8 @@ async function fetchOrderExtras(supabase: ReturnType<typeof createClient>, busin
       logistics_company_id: r.logistics_company_id,
       logistics_service_id: r.logistics_service_id,
       logistics_service_name: r.logistics_service_id ? serviceName.get(r.logistics_service_id) ?? null : null,
+      staff_id: r.staff_id ?? null,
+      staff_name: r.staff_id ? staffName.get(r.staff_id) ?? null : null,
       step_progress: progress.get(r.id) ?? {},
     })
   }
