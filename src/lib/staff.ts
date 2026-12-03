@@ -24,20 +24,44 @@ export interface CommissionLine {
   receipt_no: string
   order_id: string
   bill_number: string | null
+  bill_amount: number
   customer_id: string
   customer_name: string
   collected: number
+  /** amount = fixed ₹ on the bill, percent = bill's own %, customer / staff = usual rate. */
+  basis: 'amount' | 'percent' | 'customer' | 'staff'
+  bill_commission: number | null
   rate: number
   commission: number
 }
 
-export interface CommissionPayout {
+/** Money paid to a staff member, any amount, any day. */
+export interface StaffPayment {
   id: string
   staff_id: string
-  month: string
   amount: number
   paid_on: string
+  mode: string | null
+  reference: string | null
   notes: string | null
+  created_at: string
+}
+
+/** Commission earned to date, paid to date and still owed. */
+export interface StaffBalance {
+  staff_id: string
+  name: string
+  earned: number
+  paid: number
+  balance: number
+  last_paid_on: string | null
+}
+
+export const BASIS_LABEL: Record<CommissionLine['basis'], string> = {
+  amount: 'Fixed on bill',
+  percent: 'Bill’s own %',
+  customer: 'Customer rate',
+  staff: 'MR rate',
 }
 
 export const STAFF_ROLES = ['MR', 'Area Manager', 'Salesman', 'Other'] as const
@@ -45,7 +69,7 @@ export const STAFF_ROLES = ['MR', 'Area Manager', 'Salesman', 'Other'] as const
 /** Words for a person when the staff tables are missing or a call fails. */
 export function staffError(message: string): string {
   if (/relation .* does not exist|Could not find the table|column .* does not exist|schema cache/i.test(message)) {
-    return 'Staff and commission aren’t set up yet. Run the staff and commission database update first.'
+    return 'Staff and commission aren’t set up yet. Run the latest staff and commission database update first.'
   }
   if (/staff_business_name_key|duplicate key/i.test(message)) return 'A staff member with this name already exists.'
   return message

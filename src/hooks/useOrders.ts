@@ -21,6 +21,9 @@ export interface CreateOrderInput {
   order_form_received: boolean
   signed_bill_received: boolean
   created_by: string
+  /** MR commission on this bill; null = the usual rate. */
+  commission_type?: 'percent' | 'amount' | null
+  commission_value?: number | null
 }
 
 export interface UpdateOrderInput {
@@ -34,6 +37,9 @@ export interface UpdateOrderInput {
   order_form_received?: boolean
   signed_bill_received?: boolean
   delivered?: boolean
+  /** undefined = leave as is. */
+  commission_type?: 'percent' | 'amount' | null
+  commission_value?: number | null
 }
 
 type OrderFlag = 'order_form_received' | 'signed_bill_received' | 'delivered'
@@ -209,6 +215,7 @@ export function useOrders(
         payment_status: 'Unpaid',
         order_status: 'Pending',
         created_by: data.created_by,
+        ...(data.commission_type ? { commission_type: data.commission_type, commission_value: data.commission_value } : {}),
       })
       .select()
       .single()
@@ -231,6 +238,7 @@ export function useOrders(
         ...(data.order_form_received !== undefined && { order_form_received: data.order_form_received }),
         ...(data.signed_bill_received !== undefined && { signed_bill_received: data.signed_bill_received }),
         ...(data.delivered !== undefined && { delivered: data.delivered }),
+        ...(data.commission_type !== undefined && { commission_type: data.commission_type, commission_value: data.commission_value ?? null }),
       })
       .eq('id', id)
     if (err) return { success: false, error: err.message }

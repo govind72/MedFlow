@@ -14,6 +14,7 @@ import { CustomerTypeBadge } from '@/components/customers/CustomerTypeBadge'
 import type { CustomerType } from '@/lib/utils/format'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import { type CustomerBalance, drCr, fetchCustomerBalance, money } from '@/lib/accounts'
+import { BillCommission, type BillCommissionValue, DEFAULT_COMMISSION, commissionColumns, commissionError } from '@/components/staff/BillCommission'
 
 const CreateOrderFormSchema = z.object({
   customer_id: z.string().uuid('Select a customer'),
@@ -28,7 +29,7 @@ const CreateOrderFormSchema = z.object({
 })
 
 type FormValues = z.infer<typeof CreateOrderFormSchema>
-export type CreateOrderFormData = FormValues
+export type CreateOrderFormData = FormValues & { commission_type?: 'percent' | 'amount' | null; commission_value?: number | null }
 
 type CustomerOption = { id: string; business_name: string; city: string | null; state: string | null; customer_type: string }
 
@@ -46,6 +47,8 @@ export function CreateOrderModal({ open, onClose, onSave, loading, initialCustom
   const stepName = (key: string) => activeOrderSteps.find(st => st.builtin === key)?.name
   const [loadingData, setLoadingData] = useState(false)
   const [selectedCust, setSelectedCust] = useState<CustomerOption | null>(null)
+  const [commission, setCommission] = useState<BillCommissionValue>(DEFAULT_COMMISSION)
+  const [commissionErr, setCommissionErr] = useState<string | null>(null)
   const { register, handleSubmit, control, watch, reset, setValue, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(CreateOrderFormSchema), defaultValues: EMPTY })
   const logisticsId = watch('logistics_company_id')
   const amount = watch('total_amount')
@@ -65,6 +68,7 @@ export function CreateOrderModal({ open, onClose, onSave, loading, initialCustom
     if (!open) return
     reset({ ...EMPTY, order_date: new Date().toISOString().split('T')[0] })
     setSelectedCust(null)
+    setCommission(DEFAULT_COMMISSION); setCommissionErr(null)
     let cancelled = false
     async function load() {
       setLoadingData(true)
@@ -106,7 +110,12 @@ export function CreateOrderModal({ open, onClose, onSave, loading, initialCustom
       loading={loading}
       footerNote="Fields marked * are required"
     >
-      <form id="create-order-form" noValidate onSubmit={handleSubmit(data => onSave(data as unknown as CreateOrderFormData))}
+      <form id="create-order-form" noValidate onSubmit={handleSubmit(data => {
+        const cErr = commissionError(commission, data.total_amount)
+        setCommissionErr(cErr)
+        if (cErr) return
+        return onSave({ ...(data as unknown as CreateOrderFormData), ...commissionColumns(commission) })
+      })}
         className="grid gap-x-8 gap-y-5 md:grid-cols-2">
         <FormSection title="Bill">
           <div className="grid gap-3.5">
@@ -189,6 +198,7 @@ export function CreateOrderModal({ open, onClose, onSave, loading, initialCustom
               </div>
             </FormSection>
           )}
+          <BillCommission customerId={selectedCust?.id ?? null} total={amount} value={commission} onChange={v => { setCommission(v); setCommissionErr(null) }} error={commissionErr} />
         </div>
       </form>
     </FormPopup>

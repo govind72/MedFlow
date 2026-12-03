@@ -10,6 +10,7 @@ import { createClient } from '@/lib/supabase/client'
 import type { LogisticsCompany, LogisticsService, OrderManagement } from '@/lib/types/database'
 import { useLookups } from '@/contexts/LookupsContext'
 import { useBusinessContext } from '@/contexts/BusinessContext'
+import { BillCommission, type BillCommissionValue, DEFAULT_COMMISSION, commissionColumns, commissionError } from '@/components/staff/BillCommission'
 import { CustomerTypeBadge } from '@/components/customers/CustomerTypeBadge'
 import { StatusIcon } from '@/components/dashboard/StatusIcon'
 import type { CustomerType } from '@/lib/utils/format'
@@ -28,8 +29,9 @@ const EditOrderFormSchema = z.object({
 })
 
 export type EditOrderFormData = z.infer<typeof EditOrderFormSchema>
+export type EditOrderSaveData = EditOrderFormData & { commission_type?: 'percent' | 'amount' | null; commission_value?: number | null }
 
-interface EditOrderModalProps { open: boolean; onClose: () => void; onSave: (data: EditOrderFormData) => Promise<void>; order: OrderManagement | null; loading: boolean }
+interface EditOrderModalProps { open: boolean; onClose: () => void; onSave: (data: EditOrderSaveData) => Promise<void>; order: OrderManagement | null; loading: boolean }
 
 const EMPTY: EditOrderFormData = { bill_number: '', order_date: '', total_amount: 0, logistics_company_id: '', logistics_service_id: '', courier_details: '', order_form_received: false, signed_bill_received: false, delivered: false }
 
@@ -50,6 +52,11 @@ export function EditOrderModal({ open, onClose, onSave, order, loading }: EditOr
     defaultValues: EMPTY,
   })
   const logisticsId = watch('logistics_company_id')
+  const total = watch('total_amount')
+  const { userRole } = useBusinessContext()
+  const isAdmin = userRole === 'owner' || userRole === 'admin'
+  const [commission, setCommission] = useState<BillCommissionValue>(DEFAULT_COMMISSION)
+  const [commissionErr, setCommissionErr] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open || !order) return
@@ -108,7 +115,11 @@ export function EditOrderModal({ open, onClose, onSave, order, loading }: EditOr
           setError('total_amount', { message: `₹${settled.toLocaleString('en-IN')} is already received or credited on this bill. Enter at least that, or cancel the receipt first.` })
           return
         }
-        return onSave(data as unknown as EditOrderFormData)
+        const cErr = commissionError(commission, data.total_amount)
+        setCommissionErr(cErr)
+        if (cErr) return
+        // Only owners and admins see the commission, so only they change it.
+        return onSave({ ...(data as unknown as EditOrderFormData), ...(isAdmin ? commissionColumns(commission) : {}) })
       })}
         className="grid gap-x-8 gap-y-5 md:grid-cols-2">
         <FormSection title="Bill">
@@ -168,6 +179,8 @@ export function EditOrderModal({ open, onClose, onSave, order, loading }: EditOr
               </Field>
             </div>
           </FormSection>
+
+          <BillCommission key={order.order_id} customerId={order.customer_id} orderId={order.order_id} total={total} value={commission} onChange={v => { setCommission(v); setCommissionErr(null) }} error={commissionErr} />
 
           <FormSection title="Steps">
             <div className="grid gap-2.5">

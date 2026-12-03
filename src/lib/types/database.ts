@@ -144,6 +144,9 @@ export interface Order {
   amount_credited?: number
   /** The MR who held the customer when the bill was made (staff migration). */
   staff_id?: string | null
+  /** The MR's commission on this bill: a % or a fixed ₹; empty = the usual rate. */
+  commission_type?: 'percent' | 'amount' | null
+  commission_value?: number | null
   logistics_service_id?: string | null
   payment_status: 'Unpaid' | 'Partially Paid' | 'Paid'
   order_form_received: boolean
