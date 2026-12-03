@@ -89,7 +89,7 @@ export default function AccountsPage() {
   const filterCount = (kind !== 'all' ? 1 : 0) + (showCancelled ? 1 : 0)
 
   return (
-    <div className="page-fade max-w-7xl 2xl:max-w-[1600px] mx-auto space-y-6 pb-20">
+    <div className="space-y-6">
       <PageHeader icon={ReceiptIndianRupee} title="Receipts & Notes" subtitle="Money received, credit notes and debit notes for all customers"
         actions={<>
           <button type="button" className="btn-outline" onClick={() => setNote('credit')}><FileMinus2 size={16} aria-hidden="true" />Credit Note</button>

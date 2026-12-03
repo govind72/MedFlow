@@ -161,7 +161,7 @@ export default function CustomersPage() {
   const listTitle = status === 'Inactive' ? 'Inactive customers' : status === 'All' ? 'All customers' : 'Customers'
 
   return (
-    <div className="page-fade">
+    <div>
       <PageHeader
         icon={Users}
         title="Customers"

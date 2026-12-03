@@ -105,7 +105,7 @@ export default function ProductProfilePage({ params }: { params: Promise<{ id: s
 
   if (loading || !product) {
     return (
-      <div className="page-fade">
+      <div>
         {back}
         <div className="rounded-2xl p-6 grid gap-8 md:grid-cols-[minmax(260px,380px)_1fr]" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>
           <div className="skeleton rounded-2xl" style={{ aspectRatio: '1 / 1' }} />
@@ -125,7 +125,7 @@ export default function ProductProfilePage({ params }: { params: Promise<{ id: s
   const gst = product.gst_pct != null ? Number(product.gst_pct) : null
 
   return (
-    <div className="page-fade">
+    <div>
       {back}
 
       {/* Photos and the essentials */}

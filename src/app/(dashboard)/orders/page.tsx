@@ -2,7 +2,8 @@
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useEffect, useState } from 'react'
-import { Plus, ShoppingCart, CheckCircle2, Search, XCircle, ListOrdered } from 'lucide-react'
+import { Plus, ShoppingCart, CheckCircle2, ListOrdered } from 'lucide-react'
+import { SearchBar } from '@/components/shared/SearchBar'
 import { toast } from 'sonner'
 import { useOpenFromQuery } from '@/hooks/useOpenFromQuery'
 import { useOrders, type OrdersTab, type PendingFilter } from '@/hooks/useOrders'
@@ -89,7 +90,7 @@ export default function OrdersPage() {
       created_by: userId,
     })
     if (success) {
-      toast.success('Order created successfully')
+      toast.success('Order created.')
       setCreateModalOpen(false); setInitialCustomerId(null)
     } else {
       toast.error(error ?? 'Failed to create order')
@@ -109,7 +110,7 @@ export default function OrdersPage() {
       courier_details: data.courier_details || null,
     })
     if (success) {
-      toast.success('Order updated')
+      toast.success('Order updated.')
       setEditModalOpen(false)
       setSelectedOrder(null)
     } else {
@@ -144,7 +145,7 @@ export default function OrdersPage() {
     setUpdatingOrderId(order.order_id)
     const { success, error } = await completeOrder(order.order_id)
     if (success) {
-      toast.success('🎉 Order completed successfully!')
+      toast.success('Order completed.')
       fetchOrders()
     } else {
       toast.error(error ?? 'Failed to complete order')
@@ -157,7 +158,7 @@ export default function OrdersPage() {
     setSaving(true)
     const { success, error } = await deleteOrder(selectedOrder.order_id)
     if (success) {
-      toast.success('Order deleted')
+      toast.success('Order deleted.')
       setDeleteDialogOpen(false)
       setSelectedOrder(null)
     } else {
@@ -190,7 +191,7 @@ export default function OrdersPage() {
         title="Orders"
         subtitle="Track each order from order form to payment"
         actions={
-          <button id="new-order-btn" type="button" onClick={() => setCreateModalOpen(true)} className="btn-primary">
+          <button id="new-order-btn" type="button" onClick={() => setCreateModalOpen(true)} className="btn-primary shadow-md">
             <Plus size={18} aria-hidden="true" />
             New Order
           </button>
@@ -209,6 +210,7 @@ export default function OrdersPage() {
               role="tab"
               aria-selected={active}
               onClick={() => selectTab(tab.id)}
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
               style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', borderRadius: '12px', border: `1.5px solid ${active ? tab.color : 'var(--border-color)'}`, background: active ? `color-mix(in srgb, ${tab.color} 10%, var(--bg-card))` : 'var(--bg-card)', boxShadow: active ? `0 0 0 3px color-mix(in srgb, ${tab.color} 15%, transparent)` : 'none', color: active ? 'var(--text-primary)' : 'var(--text-secondary)', fontSize: '14px', fontWeight: active ? 700 : 500, cursor: 'pointer', transition: 'all 150ms' }}>
               {tab.icon}
               {tab.label} ({tab.count})
@@ -232,26 +234,8 @@ export default function OrdersPage() {
 
       {/* Search + count */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginTop: '16px', flexWrap: 'wrap' }}>
-        <div style={{ position: 'relative', width: '100%', maxWidth: '360px', flex: '1 1 260px' }}>
-          <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
-          <input
-            id="order-search"
-            type="text"
-            placeholder="Search by order ID, customer or bill..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="search-pill w-full outline-none"
-            style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border-color)', borderRadius: '16px', padding: '10px 14px 10px 38px', fontSize: '14px', color: 'var(--text-primary)', width: '100%', boxSizing: 'border-box', paddingRight: searchQuery ? '36px' : '14px' }}
-            onFocus={e => e.currentTarget.style.borderColor = 'var(--teal-500)'}
-            onBlur={e => e.currentTarget.style.borderColor = 'var(--border-color)'}
-          />
-          {searchQuery && (
-            <button type="button" onClick={() => setSearchQuery('')}
-              style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex' }}>
-              <XCircle size={16} />
-            </button>
-          )}
-        </div>
+        <SearchBar id="order-search" className="flex-1 min-w-[260px] max-w-[480px]" value={searchQuery} onChange={setSearchQuery}
+          label="Search orders" placeholder="Search bill number or customer" />
         {!loading && (
           <p style={{ fontSize: '14px', color: 'var(--text-secondary)', flexShrink: 0 }}>
             {filteredOrders.length} {noun}

@@ -105,7 +105,7 @@ export default function ProductsPage() {
   const resultLabel = activeCategory !== 'ALL' ? `${n.toLocaleString('en-IN')} ${noun} in ${getCategory(activeCategory).label}` : `${n.toLocaleString('en-IN')} ${noun}`
 
   return (
-    <div className="page-fade">
+    <div>
       <PageHeader
         icon={Package}
         title="Products"

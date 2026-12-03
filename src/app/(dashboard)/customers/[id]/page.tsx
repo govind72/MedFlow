@@ -190,7 +190,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
 
   if (loading || !customer) {
     return (
-      <div className="page-fade max-w-7xl 2xl:max-w-[1600px] mx-auto space-y-6 pb-20">
+      <div className="space-y-6">
         {back}
         <div className="skeleton rounded-2xl" style={{ height: 260 }} />
         <div className="grid gap-2.5 grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton rounded-2xl" style={{ height: 118 }} />)}</div>
@@ -200,7 +200,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
   }
 
   return (
-    <div className="page-fade max-w-7xl 2xl:max-w-[1600px] mx-auto space-y-8 pb-20">
+    <div className="space-y-8">
       <div className="space-y-4">
         {back}
         {/* 1. Who they are */}

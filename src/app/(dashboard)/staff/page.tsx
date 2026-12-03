@@ -129,7 +129,7 @@ export default function StaffCommissionPage() {
 
   if (!isAdmin) {
     return (
-      <div className="page-fade max-w-7xl 2xl:max-w-[1600px] mx-auto space-y-6 pb-20">
+      <div className="space-y-6">
         <PageHeader icon={BadgePercent} title="Staff & Commission" subtitle="MRs, their customers and the commission they earn" />
         <ListCard icon={Lock} title="Owners and admins only">
           <EmptyState icon={Lock} title="You don’t have access to commission" description="Ask the owner of your business to show you this page." />
@@ -139,7 +139,7 @@ export default function StaffCommissionPage() {
   }
 
   return (
-    <div className="page-fade max-w-7xl 2xl:max-w-[1600px] mx-auto space-y-6 pb-20">
+    <div className="space-y-6">
       <PageHeader icon={BadgePercent} title="Staff & Commission" subtitle="Commission earned on collections, what you’ve paid, and what’s still owed"
         actions={<>
           <button type="button" className="btn-outline" onClick={exportCsv} disabled={loading || !rows.length}><FileSpreadsheet size={16} aria-hidden="true" />Excel</button>

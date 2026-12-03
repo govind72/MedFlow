@@ -94,7 +94,7 @@ export default function OutstandingPage() {
   const maxBucket = Math.max(1, ...BUCKETS.map(b => totals[b.key as keyof typeof totals] as number))
 
   return (
-    <div className="page-fade max-w-7xl 2xl:max-w-[1600px] mx-auto space-y-6 pb-20">
+    <div className="space-y-6">
       <PageHeader icon={AlarmClock} title="Outstanding" subtitle="Who owes you, how much is overdue, and for how long"
         actions={<>
           <button type="button" className="btn-outline" onClick={exportCsv} disabled={!filtered.length}><FileSpreadsheet size={16} aria-hidden="true" />Excel</button>

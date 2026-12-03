@@ -128,8 +128,8 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
 
                     {/* Col 2 — Customer */}
                     <td style={{ padding: '14px 16px' }}>
-                      <button type="button" onClick={() => router.push(`/customers/${order.customer_id}`)}
-                        style={{ fontSize: '14px', fontWeight: 500, color: 'var(--teal-500)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline', textAlign: 'left' }}>
+                      <button type="button" onClick={() => router.push(`/customers/${order.customer_id}`)} className="product-link text-left"
+                        style={{ fontSize: '14px', fontWeight: 600, background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>
                         {order.customer_name}
                       </button>
                       {(order.customer_city || order.customer_state) && (
@@ -223,17 +223,13 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
                               </button>
                             )}
                             <div style={{ display: 'flex', gap: '4px' }}>
-                              <button type="button" onClick={() => onEdit(order)} title="Edit order"
-                                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-muted)', transition: 'all 150ms' }}
-                                onMouseEnter={e => { e.currentTarget.style.background = 'var(--teal-50)'; e.currentTarget.style.color = 'var(--teal-500)' }}
-                                onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-muted)' }}>
-                                <Pencil size={15} />
+                              <button type="button" onClick={() => onEdit(order)} title="Edit order" aria-label={`Edit order ${order.bill_number || ''}`.trim()}
+                                className="row-icon-btn" style={{ width: 32, height: 32 }}>
+                                <Pencil size={15} aria-hidden="true" />
                               </button>
-                              <button type="button" onClick={() => onDelete(order)} title="Delete order"
-                                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-muted)', transition: 'all 150ms' }}
-                                onMouseEnter={e => { e.currentTarget.style.background = 'var(--danger-bg)'; e.currentTarget.style.color = 'var(--danger)' }}
-                                onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-muted)' }}>
-                                <Trash2 size={15} />
+                              <button type="button" onClick={() => onDelete(order)} title="Delete order" aria-label={`Delete order ${order.bill_number || ''}`.trim()}
+                                className="row-icon-btn row-icon-btn--danger" style={{ width: 32, height: 32 }}>
+                                <Trash2 size={15} aria-hidden="true" />
                               </button>
                             </div>
                           </div>
@@ -276,18 +272,14 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
                         <td style={{ padding: '14px 16px' }}>
                           <div style={{ display: 'flex', gap: '4px' }}>
                             {order.order_status === 'Pending' && (
-                              <button type="button" onClick={() => onEdit(order)} title="Edit order"
-                                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-muted)', transition: 'all 150ms' }}
-                                onMouseEnter={e => { e.currentTarget.style.background = 'var(--teal-50)'; e.currentTarget.style.color = 'var(--teal-500)' }}
-                                onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-muted)' }}>
-                                <Pencil size={15} />
+                              <button type="button" onClick={() => onEdit(order)} title="Edit order" aria-label={`Edit order ${order.bill_number || ''}`.trim()}
+                                className="row-icon-btn" style={{ width: 32, height: 32 }}>
+                                <Pencil size={15} aria-hidden="true" />
                               </button>
                             )}
-                            <button type="button" onClick={() => onDelete(order)} title="Delete order"
-                              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-muted)', transition: 'all 150ms' }}
-                              onMouseEnter={e => { e.currentTarget.style.background = 'var(--danger-bg)'; e.currentTarget.style.color = 'var(--danger)' }}
-                              onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-muted)' }}>
-                              <Trash2 size={15} />
+                            <button type="button" onClick={() => onDelete(order)} title="Delete order" aria-label={`Delete order ${order.bill_number || ''}`.trim()}
+                                className="row-icon-btn row-icon-btn--danger" style={{ width: 32, height: 32 }}>
+                                <Trash2 size={15} aria-hidden="true" />
                             </button>
                           </div>
                         </td>
@@ -316,11 +308,9 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
 
                         {/* Actions — delete only */}
                         <td style={{ padding: '14px 16px' }}>
-                          <button type="button" onClick={() => onDelete(order)} title="Delete order"
-                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-muted)', transition: 'all 150ms' }}
-                            onMouseEnter={e => { e.currentTarget.style.background = 'var(--danger-bg)'; e.currentTarget.style.color = 'var(--danger)' }}
-                            onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-muted)' }}>
-                            <Trash2 size={15} />
+                          <button type="button" onClick={() => onDelete(order)} title="Delete order" aria-label={`Delete order ${order.bill_number || ''}`.trim()}
+                                className="row-icon-btn row-icon-btn--danger" style={{ width: 32, height: 32 }}>
+                                <Trash2 size={15} aria-hidden="true" />
                           </button>
                         </td>
                       </>

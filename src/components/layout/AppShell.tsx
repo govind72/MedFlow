@@ -65,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label="Open menu"
             aria-controls="app-sidebar"
             aria-expanded={menuOpen}
-            className="flex items-center justify-center w-9 h-9 rounded-lg"
+            className="flex items-center justify-center w-10 h-10 rounded-lg"
             style={{ background: 'rgba(255,255,255,0.06)' }}
           >
             <Menu size={20} />
@@ -75,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             onClick={openSearch}
             aria-label="Search"
-            className="flex items-center justify-center w-9 h-9 rounded-lg"
+            className="flex items-center justify-center w-10 h-10 rounded-lg"
             style={{ background: 'rgba(255,255,255,0.06)' }}
           >
             <Search size={18} />
