@@ -45,7 +45,7 @@ export const STAFF_ROLES = ['MR', 'Area Manager', 'Salesman', 'Other'] as const
 /** Words for a person when the staff tables are missing or a call fails. */
 export function staffError(message: string): string {
   if (/relation .* does not exist|Could not find the table|column .* does not exist|schema cache/i.test(message)) {
-    return 'Staff and commission aren’t set up yet. Run the staff and invoices database update first.'
+    return 'Staff and commission aren’t set up yet. Run the staff and commission database update first.'
   }
   if (/staff_business_name_key|duplicate key/i.test(message)) return 'A staff member with this name already exists.'
   return message

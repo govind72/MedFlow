@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { Pencil, Trash2, Truck, ShoppingCart, CheckCircle, CheckCircle2, Loader2, Printer } from 'lucide-react'
+import { Pencil, Trash2, Truck, ShoppingCart, CheckCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import type { OrderManagement, OrderStep } from '@/lib/types/database'
 import { BUILTIN_FLAG, isStepDone, stepKey } from '@/lib/orderSteps'
 import type { OrdersTab, PendingFilter } from '@/hooks/useOrders'
@@ -123,12 +123,6 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
                         {isUpdating && <Loader2 size={12} style={{ color: 'var(--teal-500)', animation: 'spin 1s linear infinite' }} />}
                         <p style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)', margin: 0 }}>{order.bill_number || 'N/A'}</p>
                       </div>
-                      {order.has_items && (
-                        <a href={`/print/invoice/${order.order_id}`} target="_blank" rel="noopener" className="product-link" aria-label={`Print GST invoice ${order.bill_number ?? ''}`}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '12px', fontWeight: 600, marginTop: 2 }}>
-                          <Printer size={12} aria-hidden="true" />GST invoice
-                        </a>
-                      )}
                       <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0' }}>{formatDate(order.order_date)}</p>
                     </td>
 

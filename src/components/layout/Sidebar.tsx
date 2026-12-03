@@ -12,7 +12,6 @@ import {
   SlidersHorizontal,
   ReceiptIndianRupee,
   AlarmClock,
-  BookText,
   BadgePercent,
   LogOut,
   UserCircle,
@@ -44,7 +43,6 @@ const NAV_ITEMS = [
     items: [
       { href: '/accounts', label: 'Receipts & Notes', icon: ReceiptIndianRupee },
       { href: '/outstanding', label: 'Outstanding', icon: AlarmClock },
-      { href: '/sales-register', label: 'Sales Register', icon: BookText },
     ],
   },
   {

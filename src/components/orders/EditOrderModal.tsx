@@ -130,11 +130,10 @@ export function EditOrderModal({ open, onClose, onSave, order, loading }: EditOr
                 <TextInput type="date" {...register('order_date')} hasError={!!errors.order_date} />
               </Field>
             </div>
-            <Field label="Total amount" required error={errors.total_amount?.message}
-              hint={order.has_items ? 'Worked out from the medicines on this GST invoice, so it can’t be changed here.' : undefined}>
+            <Field label="Total amount" required error={errors.total_amount?.message}>
               <div className="relative">
                 <span aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-semibold" style={{ color: 'var(--text-muted)' }}>₹</span>
-                <TextInput type="number" step="0.01" min="0.01" placeholder="0.00" hasError={!!errors.total_amount} readOnly={!!order.has_items} aria-readonly={!!order.has_items || undefined}
+                <TextInput type="number" step="0.01" min="0.01" placeholder="0.00" hasError={!!errors.total_amount}
                   className="text-lg font-semibold" style={{ paddingLeft: 30 }}
                   {...register('total_amount', { valueAsNumber: true })} />
               </div>
