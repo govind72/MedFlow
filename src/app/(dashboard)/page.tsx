@@ -20,9 +20,20 @@ import { KpiCard } from '@/components/dashboard/KpiCard'
 import { PendingOrdersTable } from '@/components/dashboard/PendingOrdersTable'
 import { RecentPaymentsSection } from '@/components/dashboard/RecentPaymentsSection'
 import { useBusinessContext } from '@/contexts/BusinessContext'
+import Link from 'next/link'
+import { Plus as PlusIcon, UserPlus as UserPlusIcon } from 'lucide-react'
+
+function greeting(date: Date) {
+  const h = date.getHours()
+  if (h < 12) return 'Good morning'
+  if (h < 17) return 'Good afternoon'
+  return 'Good evening'
+}
 
 export default function DashboardPage() {
-  const { businessId } = useBusinessContext()
+  const { businessId, fullName } = useBusinessContext()
+  const [now] = useState(() => new Date())
+  const firstName = fullName.split(' ')[0]
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [pendingOrders, setPendingOrders] = useState<PendingOrderDashboard[]>([])
   const [loading, setLoading] = useState(true)
@@ -168,19 +179,37 @@ export default function DashboardPage() {
 
 
       {/* ── Page title ─────────────────────────────────────────── */}
-      <div>
-        <h1
-          className="text-2xl font-bold"
-          style={{ color: 'var(--text-primary)' }}
-        >
-          Dashboard
-        </h1>
-        <p
-          className="mt-1 text-sm"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          Next-gen wholesale medicine logistics &amp; intelligence
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1
+            className="text-2xl font-bold"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            {greeting(now)}, {firstName}
+          </h1>
+          <p
+            className="mt-1 text-sm"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            {new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)}. Here&apos;s where your orders and payments stand.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/customers?new=1"
+            className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium"
+            style={{ background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border-color)' }}
+          >
+            <UserPlusIcon size={16} /> Add customer
+          </Link>
+          <Link
+            href="/orders?new=1"
+            className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium"
+            style={{ background: 'var(--teal-500)', color: '#ffffff' }}
+          >
+            <PlusIcon size={16} /> New order
+          </Link>
+        </div>
       </div>
 
       {/* ── Error alert ────────────────────────────────────────── */}

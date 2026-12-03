@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search, XCircle, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
+import { useOpenFromQuery } from '@/hooks/useOpenFromQuery'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { useCustomers } from '@/hooks/useCustomers'
@@ -28,6 +29,7 @@ export default function CustomersPage() {
 
   // Modal state
   const [addModalOpen, setAddModalOpen] = useState(false)
+  useOpenFromQuery(() => setAddModalOpen(true))
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
@@ -153,13 +155,13 @@ export default function CustomersPage() {
   return (
     <div>
       {/* Page header */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
-            Client Intelligence Center
+            Customers
           </h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
-            {businessName} Partner Network
+            Pharmacies, hospitals and clinics that buy from {businessName}
           </p>
         </div>
 
@@ -242,7 +244,7 @@ export default function CustomersPage() {
         </div>
 
         {/* Search */}
-        <div className="relative" style={{ width: '280px' }}>
+        <div className="relative" style={{ width: '100%', maxWidth: '320px', flex: '1 1 240px' }}>
           <Search
             size={16}
             className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"

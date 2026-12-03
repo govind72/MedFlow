@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { ShoppingCart, CheckCircle2, Search, XCircle, ListOrdered } from 'lucide-react'
 import { toast } from 'sonner'
+import { useOpenFromQuery } from '@/hooks/useOpenFromQuery'
 import { useOrders, type OrdersTab, type PendingFilter } from '@/hooks/useOrders'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import type { OrderManagement } from '@/lib/types/database'
@@ -16,7 +17,7 @@ import { BillSettlementModal } from '@/components/orders/BillSettlementModal'
 import { DeleteOrderDialog } from '@/components/orders/DeleteOrderDialog'
 
 export default function OrdersPage() {
-  const { businessId, userId, businessName } = useBusinessContext()
+  const { businessId, userId } = useBusinessContext()
 
   // Tabs & search
   const [activeTab, setActiveTab] = useState<OrdersTab>('Pending')
@@ -25,6 +26,7 @@ export default function OrdersPage() {
 
   // Modal state
   const [createModalOpen, setCreateModalOpen] = useState(false)
+  useOpenFromQuery(() => setCreateModalOpen(true))
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [settlementModalOpen, setSettlementModalOpen] = useState(false)
@@ -176,8 +178,8 @@ export default function OrdersPage() {
       {/* Page header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Order Management</h1>
-          <p style={{ fontSize: '14px', color: 'var(--text-muted)', marginTop: '4px' }}>{businessName} Wholesale Operations</p>
+          <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Orders</h1>
+          <p style={{ fontSize: '14px', color: 'var(--text-muted)', marginTop: '4px' }}>Track each order from order form to payment</p>
         </div>
         <button
           id="new-order-btn"
@@ -225,7 +227,7 @@ export default function OrdersPage() {
 
       {/* Search + count */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginTop: '16px', flexWrap: 'wrap' }}>
-        <div style={{ position: 'relative', width: '320px' }}>
+        <div style={{ position: 'relative', width: '100%', maxWidth: '360px', flex: '1 1 260px' }}>
           <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
           <input
             id="order-search"

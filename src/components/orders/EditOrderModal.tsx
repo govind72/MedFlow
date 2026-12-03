@@ -11,6 +11,7 @@ import type { LogisticsCompany, OrderManagement } from '@/lib/types/database'
 import { CustomerTypeBadge } from '@/components/customers/CustomerTypeBadge'
 import { StatusIcon } from '@/components/dashboard/StatusIcon'
 import type { CustomerType } from '@/lib/utils/format'
+import { useModalA11y } from '@/hooks/useModalA11y'
 
 const EditOrderFormSchema = z.object({
   bill_number: z.string().optional().or(z.literal('')),
@@ -50,6 +51,7 @@ function Checkbox({ checked, onChange, title, sub }: { checked: boolean; onChang
 }
 
 export function EditOrderModal({ open, onClose, onSave, order, loading }: EditOrderModalProps) {
+  useModalA11y(open, onClose)
   const [logistics, setLogistics] = useState<LogisticsCompany[]>([])
   const { register, handleSubmit, control, watch, reset, setValue, formState: { errors } } = useForm<EditOrderFormData>({
     resolver: zodResolver(EditOrderFormSchema),
@@ -83,7 +85,7 @@ export function EditOrderModal({ open, onClose, onSave, order, loading }: EditOr
   return createPortal(
     <>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 49, background: 'rgba(0,0,0,0.35)' }} />
-      <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, zIndex: 50, width: '540px', maxWidth: '100vw', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--bg-card)', boxShadow: '-8px 0 40px rgba(0,0,0,0.18)' }}>
+      <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, zIndex: 50, width: 'min(540px, 100vw)', maxWidth: '100vw', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--bg-card)', boxShadow: '-8px 0 40px rgba(0,0,0,0.18)' }}>
         {/* Header */}
         <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px', background: 'linear-gradient(135deg, var(--navy-900) 0%, var(--navy-700) 100%)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

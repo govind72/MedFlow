@@ -10,13 +10,15 @@ import {
   BarChart3,
   Settings,
   LogOut,
+  Search,
+  X,
 } from 'lucide-react'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { createClient } from '@/lib/supabase/client'
 
 const NAV_ITEMS = [
   {
-    section: 'BUSINESS',
+    section: 'Business',
     items: [
       { href: '/', label: 'Dashboard', icon: LayoutDashboard },
       { href: '/products', label: 'Products', icon: Package },
@@ -24,14 +26,14 @@ const NAV_ITEMS = [
     ],
   },
   {
-    section: 'MANAGEMENT',
+    section: 'Management',
     items: [
       { href: '/orders', label: 'Orders', icon: ShoppingCart },
       { href: '/reports', label: 'Reports', icon: BarChart3 },
     ],
   },
   {
-    section: 'ADMIN',
+    section: 'Admin',
     adminOnly: true,
     items: [
       { href: '/settings', label: 'Settings', icon: Settings },
@@ -39,7 +41,16 @@ const NAV_ITEMS = [
   },
 ]
 
-export function Sidebar() {
+export const SIDEBAR_NAV = NAV_ITEMS
+
+interface SidebarProps {
+  /** Small screens only: whether the slide-out menu is open. */
+  open?: boolean
+  onClose?: () => void
+  onOpenSearch?: () => void
+}
+
+export function Sidebar({ open = false, onClose, onOpenSearch }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const { businessName, businessSlug, logoUrl, fullName, userRole } =
@@ -71,7 +82,9 @@ export function Sidebar() {
 
   return (
     <aside
-      className="flex flex-col shrink-0 h-screen overflow-y-auto"
+      id="app-sidebar"
+      aria-label="Main navigation"
+      className={`fixed inset-y-0 left-0 z-40 flex flex-col shrink-0 h-screen overflow-y-auto transition-transform duration-200 ease-out lg:static lg:translate-x-0 ${open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}
       style={{
         width: '260px',
         background: 'var(--navy-900)',
@@ -133,15 +146,41 @@ export function Sidebar() {
             @{businessSlug}
           </p>
         </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close menu"
+            className="lg:hidden flex items-center justify-center w-8 h-8 rounded-lg shrink-0"
+            style={{ color: 'var(--navy-text-muted)', background: 'rgba(255,255,255,0.05)' }}
+          >
+            <X size={18} />
+          </button>
+        )}
       </div>
+
+      {/* ── Quick search ─────────────────────────────────── */}
+      {onOpenSearch && (
+        <div className="px-3 pt-4">
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            className="sidebar-search w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm"
+          >
+            <Search size={15} className="shrink-0" />
+            <span className="flex-1 text-left truncate">Search</span>
+            <kbd className="hidden lg:inline text-[11px] px-1.5 py-0.5 rounded-md" style={{ background: 'rgba(255,255,255,0.08)' }}>Ctrl K</kbd>
+          </button>
+        </div>
+      )}
 
       {/* ── Navigation ──────────────────────────────────── */}
       <nav className="flex-1 px-3 py-4 space-y-6">
         {NAV_ITEMS.filter((g) => !('adminOnly' in g && g.adminOnly) || userRole === 'owner' || userRole === 'admin').map(({ section, items }) => (
           <div key={section}>
             <p
-              className="px-3 mb-2 text-[10px] font-semibold tracking-widest uppercase"
-              style={{ color: 'var(--navy-text-muted)' }}
+              className="px-3 mb-2 text-[11px] font-medium"
+              style={{ color: 'var(--navy-text-muted)', opacity: 0.8 }}
             >
               {section}
             </p>
@@ -152,28 +191,9 @@ export function Sidebar() {
                   <li key={href}>
                     <Link
                       href={href}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 relative group"
-                      style={{
-                        color: active
-                          ? 'var(--teal-400)'
-                          : 'var(--navy-text-muted)',
-                        background: active
-                          ? 'rgba(14,165,160,0.10)'
-                          : 'transparent',
-                      }}
-                      onMouseEnter={(e) => {
-                        if (!active) {
-                          e.currentTarget.style.background =
-                            'rgba(255,255,255,0.04)'
-                          e.currentTarget.style.color = 'var(--navy-text)'
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        if (!active) {
-                          e.currentTarget.style.background = 'transparent'
-                          e.currentTarget.style.color = 'var(--navy-text-muted)'
-                        }
-                      }}
+                      onClick={onClose}
+                      aria-current={active ? 'page' : undefined}
+                      className={`sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium relative${active ? ' is-active' : ''}`}
                     >
                       {/* Active indicator bar */}
                       {active && (
@@ -202,7 +222,7 @@ export function Sidebar() {
         <button
           id="sidebar-user-profile"
           type="button"
-          onClick={() => router.push('/profile')}
+          onClick={() => { onClose?.(); router.push('/profile') }}
           aria-label="View profile"
           className="w-full flex items-center gap-3 px-3 py-3 rounded-xl mb-1 text-left transition-all duration-150"
           style={{ background: 'rgba(255,255,255,0.03)', border: 'none', cursor: 'pointer' }}

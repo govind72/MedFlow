@@ -208,7 +208,7 @@ export default function ProfilePage() {
       </div>
 
       {/* ── Main grid ────────────────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+      <div className="grid grid-cols-1 lg:grid-cols-2" style={{ gap: 20 }}>
 
         {/* ── Left col: Identity ───────────────────────────── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Plus, Search, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
+import { useOpenFromQuery } from '@/hooks/useOpenFromQuery'
 import { useProducts } from '@/hooks/useProducts'
 import { useLookups } from '@/contexts/LookupsContext'
 import type { Product } from '@/lib/types/database'
@@ -18,6 +19,7 @@ export default function ProductsPage() {
   const [activeCategory, setActiveCategory] = useState('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [addModalOpen, setAddModalOpen] = useState(false)
+  useOpenFromQuery(() => setAddModalOpen(true))
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
@@ -105,7 +107,7 @@ export default function ProductsPage() {
             className="text-2xl font-bold"
             style={{ color: 'var(--text-primary)' }}
           >
-            Product Catalog
+            Products
           </h1>
           <p
             className="mt-1 text-sm"
@@ -141,7 +143,7 @@ export default function ProductsPage() {
       {/* ── Search + results info ──────────────────────────────── */}
       <div className="mt-4 flex items-center justify-between gap-4">
         {/* Search input */}
-        <div className="relative" style={{ width: '320px' }}>
+        <div className="relative" style={{ width: '100%', maxWidth: '360px', flex: '1 1 260px' }}>
           <Search
             size={16}
             className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"

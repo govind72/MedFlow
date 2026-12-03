@@ -238,9 +238,9 @@ export default function ReportsPage() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: '10px', background: 'var(--teal-500)' }}>
               <BarChart2 size={20} color="#ffffff" />
             </div>
-            <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Reports &amp; Analytics</h1>
+            <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Reports</h1>
           </div>
-          <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: 0 }}>Business intelligence — revenue, orders, and payment insights</p>
+          <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: 0 }}>Revenue, orders and collections over time</p>
         </div>
       </div>
 
@@ -300,7 +300,7 @@ export default function ReportsPage() {
       </div>
 
       {/* ── Charts row — Revenue (2/3) + Payment Status (1/3) ─── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '16px', marginTop: '20px' }}>
+      <div className="grid grid-cols-1 xl:grid-cols-[2fr_1fr]" style={{ gap: '16px', marginTop: '20px' }}>
         <RevenueChart data={revenueData} loading={loading} />
         <PaymentStatusChart paid={paidCount} partiallyPaid={partialCount} unpaid={unpaidCount} loading={loading} />
       </div>

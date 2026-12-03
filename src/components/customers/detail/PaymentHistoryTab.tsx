@@ -82,7 +82,7 @@ export function PaymentHistoryTab({ customerId }: PaymentHistoryTabProps) {
 
       {/* Summary strip */}
       {!loading && payments.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '16px' }}>
           {[
             { label: 'Total Received', value: formatCurrency(totalReceived), color: 'var(--success)', bg: 'var(--success-bg)' },
             { label: 'Full Payments', value: String(fullPayments), color: 'var(--teal-500)', bg: 'var(--teal-50)' },

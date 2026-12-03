@@ -67,7 +67,7 @@ export function ReportSummaryCards({ data, loading }: ReportSummaryCardsProps) {
   ]
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
       <style>{`
         @keyframes rep-shimmer { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.9; } }
       `}</style>

@@ -6,6 +6,7 @@ import { CreditCard, X, CheckCircle2, Clock, ChevronDown, ChevronUp, Loader2 } f
 import { createClient } from '@/lib/supabase/client'
 import type { OrderManagement, Payment } from '@/lib/types/database'
 import { formatCurrency, formatDate } from '@/lib/utils/format'
+import { useModalA11y } from '@/hooks/useModalA11y'
 
 interface BillSettlementModalProps {
   open: boolean
@@ -17,6 +18,7 @@ interface BillSettlementModalProps {
 }
 
 export function BillSettlementModal({ open, onClose, order, onPaymentDone, loading, onConfirm }: BillSettlementModalProps) {
+  useModalA11y(open, onClose)
   const [paymentMode, setPaymentMode] = useState<'Full' | 'Partial'>('Full')
   const [partialAmount, setPartialAmount] = useState(0)
   const [partialError, setPartialError] = useState('')

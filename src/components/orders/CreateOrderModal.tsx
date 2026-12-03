@@ -10,6 +10,7 @@ import { createClient } from '@/lib/supabase/client'
 import type { LogisticsCompany } from '@/lib/types/database'
 import { CustomerTypeBadge } from '@/components/customers/CustomerTypeBadge'
 import type { CustomerType } from '@/lib/utils/format'
+import { useModalA11y } from '@/hooks/useModalA11y'
 
 const CreateOrderFormSchema = z.object({
   customer_id: z.string().uuid('Select a customer'),
@@ -54,6 +55,7 @@ function Checkbox({ checked, onChange, title, sub }: { checked: boolean; onChang
 const EMPTY: CreateOrderFormData = { customer_id: '', bill_number: '', order_date: '', total_amount: 0, logistics_company_id: '', courier_details: '', order_form_received: false, signed_bill_received: false }
 
 export function CreateOrderModal({ open, onClose, onSave, loading }: CreateOrderModalProps) {
+  useModalA11y(open, onClose)
   const [customers, setCustomers] = useState<CustomerOption[]>([])
   const [logistics, setLogistics] = useState<LogisticsCompany[]>([])
   const [loadingData, setLoadingData] = useState(false)
@@ -89,7 +91,7 @@ export function CreateOrderModal({ open, onClose, onSave, loading }: CreateOrder
   return createPortal(
     <>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 49, background: 'rgba(0,0,0,0.35)' }} />
-      <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, zIndex: 50, width: '540px', maxWidth: '100vw', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--bg-card)', boxShadow: '-8px 0 40px rgba(0,0,0,0.18)' }}>
+      <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, zIndex: 50, width: 'min(540px, 100vw)', maxWidth: '100vw', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--bg-card)', boxShadow: '-8px 0 40px rgba(0,0,0,0.18)' }}>
         {/* Header */}
         <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px', background: 'linear-gradient(135deg, var(--teal-500) 0%, var(--teal-400) 100%)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

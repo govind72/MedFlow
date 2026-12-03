@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { X, Loader2, ShieldAlert, Shield, Pill, Tag } from 'lucide-react'
 import { useLookups } from '@/contexts/LookupsContext'
 import type { Product } from '@/lib/types/database'
+import { useModalA11y } from '@/hooks/useModalA11y'
 
 // ── Zod schema ────────────────────────────────────────────────────────────────
 // discount_pct is NOT a user input — computed from selling_price & mrp.
@@ -128,6 +129,7 @@ export function AddEditProductModal({
   product,
   loading,
 }: AddEditProductModalProps) {
+  useModalA11y(open, onClose)
   const isEdit = !!product
   const { activeCategories, getCategory } = useLookups()
   // Active categories, plus the product's own category if it has been switched off.

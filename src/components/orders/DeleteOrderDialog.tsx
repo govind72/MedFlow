@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Trash2, AlertCircle, Loader2 } from 'lucide-react'
 import type { OrderManagement } from '@/lib/types/database'
 import { formatCurrency, formatDate } from '@/lib/utils/format'
+import { useModalA11y } from '@/hooks/useModalA11y'
 
 interface DeleteOrderDialogProps {
   open: boolean
@@ -14,6 +15,7 @@ interface DeleteOrderDialogProps {
 }
 
 export function DeleteOrderDialog({ open, onClose, onConfirm, order, loading }: DeleteOrderDialogProps) {
+  useModalA11y(open, onClose)
   if (!open || !order) return null
 
   return createPortal(

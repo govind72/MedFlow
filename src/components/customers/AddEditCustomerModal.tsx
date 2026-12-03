@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { X, Loader2, Pill, Building2, Stethoscope, Heart, Warehouse, Shield, Users } from 'lucide-react'
 import { useLookups } from '@/contexts/LookupsContext'
 import type { Customer } from '@/lib/types/database'
+import { useModalA11y } from '@/hooks/useModalA11y'
 
 // ── Schema ────────────────────────────────────────────────────────────────────
 const CustomerFormSchema = z.object({
@@ -150,6 +151,7 @@ export function AddEditCustomerModal({
   customer,
   loading,
 }: AddEditCustomerModalProps) {
+  useModalA11y(open, onClose)
   const isEdit = !!customer
   const { activeCustomerTypes, getCustomerType } = useLookups()
   // Active types, plus the customer's own type if it has been switched off.

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Trash2, AlertCircle, Loader2, UserX } from 'lucide-react'
 import { createPortal } from 'react-dom'
+import { useModalA11y } from '@/hooks/useModalA11y'
 
 interface DeleteCustomerDialogProps {
   open: boolean
@@ -19,6 +20,7 @@ export function DeleteCustomerDialog({
   customerName,
   loading,
 }: DeleteCustomerDialogProps) {
+  useModalA11y(open, onClose)
   const [internalLoading, setInternalLoading] = useState(false)
   const isLoading = loading || internalLoading
 

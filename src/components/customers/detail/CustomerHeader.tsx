@@ -183,7 +183,7 @@ export function CustomerHeader({ customer, onEdit, onDelete }: CustomerHeaderPro
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
           gap: '20px',
           marginTop: '24px',
         }}

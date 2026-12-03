@@ -140,7 +140,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
         `}</style>
         <div style={{ marginBottom: '16px', width: 140, height: 20, borderRadius: 6, background: 'var(--bg-subtle)', animation: 'detail-shimmer 1.5s ease-in-out infinite' }} />
         <SkeletonBlock h={180} />
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '16px' }}>
+        <div className="grid grid-cols-1 lg:grid-cols-2" style={{ gap: '16px', marginTop: '16px' }}>
           <SkeletonBlock h={120} />
           <SkeletonBlock h={120} />
         </div>
@@ -193,8 +193,8 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
 
       {/* License + Financial row */}
       <div
-        style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '16px' }}
-        className="sm:grid-cols-1"
+        style={{ gap: '16px', marginTop: '16px' }}
+        className="grid grid-cols-1 lg:grid-cols-2"
       >
         <LicenseCard gst_number={customer.gst_number} drug_license_no={customer.drug_license_no} />
         <FinancialSummaryCard summary={financial} loading={loading} />

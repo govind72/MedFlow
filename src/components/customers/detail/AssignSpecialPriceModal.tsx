@@ -10,6 +10,7 @@ import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types/database'
 import { formatCurrency } from '@/lib/utils/format'
 import { CategoryBadge } from '@/components/products/CategoryBadge'
+import { useModalA11y } from '@/hooks/useModalA11y'
 
 // ── Schema ────────────────────────────────────────────────────────────────────
 const SpecialPriceSchema = z.object({
@@ -74,6 +75,7 @@ export function AssignSpecialPriceModal({
   existingProductIds,
   loading,
 }: AssignSpecialPriceModalProps) {
+  useModalA11y(open, onClose)
   const [products, setProducts] = useState<Product[]>([])
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [loadingProducts, setLoadingProducts] = useState(false)

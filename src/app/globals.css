@@ -198,3 +198,83 @@ input[type='number']::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
+/* ── UI refresh: shared interaction styles ─────────────────── */
+
+/* Numbers line up in tables and cards */
+table, .tabular { font-variant-numeric: tabular-nums; }
+
+::selection { background: var(--teal-50); color: var(--teal-text); }
+
+@layer base {
+/* Visible keyboard focus everywhere (mouse clicks stay clean) */
+:where(a, button, input, select, textarea, [role='button'], [role='tab'], [role='switch'], [tabindex]):focus-visible {
+  outline: 2px solid var(--teal-500);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline-offset: 0;
+}
+}
+
+/* Skip link for keyboard users */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 100;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--teal-500);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  transition: top 150ms;
+}
+.skip-link:focus { top: 12px; }
+
+/* Sidebar navigation */
+.sidebar-link {
+  color: var(--navy-text-muted);
+  transition: background-color 150ms, color 150ms;
+}
+.sidebar-link:hover { background: rgba(255, 255, 255, 0.05); color: var(--navy-text); }
+.sidebar-link.is-active { background: rgba(14, 165, 160, 0.12); color: var(--teal-400); }
+.sidebar-link.is-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 20px;
+  transform: translateY(-50%);
+  border-radius: 0 3px 3px 0;
+  background: var(--teal-400);
+}
+.sidebar-search {
+  color: var(--navy-text-muted);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background-color 150ms, color 150ms;
+}
+.sidebar-search:hover { background: rgba(255, 255, 255, 0.08); color: var(--navy-text); }
+
+/* Table rows: hover highlight without JavaScript */
+tbody tr { transition: background-color 120ms; }
+
+/* Quick search entrance: the one deliberate motion moment */
+@keyframes palette-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+.palette-enter { animation: palette-in 140ms ease-out; }
+
+/* Respect the system "reduce motion" setting */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
