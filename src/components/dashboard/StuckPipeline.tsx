@@ -1,18 +1,20 @@
 'use client'
 
 import Link from 'next/link'
-import { Check, FileText, Truck, FileCheck, CreditCard, ChevronRight } from 'lucide-react'
+import { Check, FileText, Truck, FileCheck, CreditCard, ChevronRight, ListChecks } from 'lucide-react'
 import type { OrderManagement } from '@/lib/types/database'
 import { formatCurrency } from '@/lib/utils/format'
-import { isPendingOn, type PendingFilter } from '@/hooks/useOrders'
+import type { BuiltinStep } from '@/lib/types/database'
+import { useLookups } from '@/contexts/LookupsContext'
+import { isStepDone, stepKey } from '@/lib/orderSteps'
 import { DashCard, daysSince } from './DashCard'
 
-const STEPS: { key: Exclude<PendingFilter, 'all'>; label: string; waiting: string; icon: typeof FileText; color: string }[] = [
-  { key: 'order_form', label: 'Order form', waiting: 'Form', icon: FileText, color: '#3B82F6' },
-  { key: 'delivery', label: 'Delivery', waiting: 'Delivery', icon: Truck, color: '#F59E0B' },
-  { key: 'signed_bill', label: 'Signed bill', waiting: 'Signed bill', icon: FileCheck, color: '#8B5CF6' },
-  { key: 'payment', label: 'Payment', waiting: 'Payment', icon: CreditCard, color: '#EF4444' },
-]
+const STEP_ICONS: Record<BuiltinStep, typeof FileText> = {
+  order_form: FileText,
+  delivery: Truck,
+  signed_bill: FileCheck,
+  payment: CreditCard,
+}
 
 function Skeleton({ h = 16, w = '100%' }: { h?: number; w?: number | string }) {
   return <span className="block rounded-md" style={{ height: h, width: w, background: 'var(--bg-subtle)', animation: 'ord-shimmer 1.5s ease-in-out infinite' }} />
@@ -20,10 +22,16 @@ function Skeleton({ h = 16, w = '100%' }: { h?: number; w?: number | string }) {
 
 export function StuckPipeline({ orders, loading }: { orders: OrderManagement[]; loading: boolean }) {
   const now = new Date()
-  const steps = STEPS.map(s => {
-    const stuck = orders.filter(o => isPendingOn(o, s.key))
-    return { ...s, count: stuck.length, amount: stuck.reduce((sum, o) => sum + (o.balance_due ?? 0), 0) }
+  const { activeOrderSteps } = useLookups()
+  const steps = activeOrderSteps.map(st => {
+    const stuck = orders.filter(o => !isStepDone(o, st))
+    return {
+      step: st, key: stepKey(st), label: st.name, color: st.color,
+      icon: st.builtin ? STEP_ICONS[st.builtin] : ListChecks,
+      count: stuck.length, amount: stuck.reduce((sum, o) => sum + (o.balance_due ?? 0), 0),
+    }
   })
+  const n = Math.max(steps.length, 1)
   const waiting = [...orders]
     .sort((a, b) => a.order_date.localeCompare(b.order_date))
     .slice(0, 5)
@@ -36,9 +44,9 @@ export function StuckPipeline({ orders, loading }: { orders: OrderManagement[]; 
     >
       <style>{`@keyframes ord-shimmer { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.9; } }`}</style>
 
-      {/* The four steps every order goes through, in order */}
-      <ol className="relative grid grid-cols-2 md:grid-cols-4 gap-2">
-        <span aria-hidden="true" className="hidden md:block absolute left-[12.5%] right-[12.5%] top-[27px] h-[2px]" style={{ background: 'var(--border-color)' }} />
+      {/* The steps every order goes through, in the business's order */}
+      <ol className="pipeline-steps relative grid grid-cols-2 gap-2" style={{ ['--steps' as string]: n }}>
+        <span aria-hidden="true" className="hidden md:block absolute top-[27px] h-[2px]" style={{ left: `${50 / n}%`, right: `${50 / n}%`, background: 'var(--border-color)' }} />
         {steps.map(s => {
           const clear = !loading && s.count === 0
           const Icon = clear ? Check : s.icon
@@ -88,7 +96,7 @@ export function StuckPipeline({ orders, loading }: { orders: OrderManagement[]; 
           <ul className="-mx-2">
             {waiting.map(o => {
               const days = daysSince(o.order_date, now)
-              const missing = STEPS.filter(s => isPendingOn(o, s.key))
+              const missing = steps.filter(s => !isStepDone(o, s.step))
               return (
                 <li key={o.order_id}>
                   <Link href={`/customers/${o.customer_id}`} className="waiting-row flex items-center gap-3 rounded-lg px-2 py-2.5">
@@ -112,7 +120,7 @@ export function StuckPipeline({ orders, loading }: { orders: OrderManagement[]; 
                       {missing.map(m => (
                         <span key={m.key} className="rounded-full px-2 py-0.5 text-[11px] font-medium"
                           style={{ background: `color-mix(in srgb, ${m.color} 12%, white)`, color: `color-mix(in srgb, ${m.color} 70%, black)` }}>
-                          {m.waiting}
+                          {m.label}
                         </span>
                       ))}
                     </span>

@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation'
 import { Pencil, Trash2, Truck, ShoppingCart, CheckCircle, CheckCircle2, Loader2 } from 'lucide-react'
-import type { OrderManagement } from '@/lib/types/database'
+import type { OrderManagement, OrderStep } from '@/lib/types/database'
+import { BUILTIN_FLAG, isStepDone, stepKey } from '@/lib/orderSteps'
 import type { OrdersTab, PendingFilter } from '@/hooks/useOrders'
 import { formatCurrency, formatDate, formatDateLong } from '@/lib/utils/format'
 import { StatusIcon } from '@/components/dashboard/StatusIcon'
@@ -19,30 +20,16 @@ interface OrdersTableProps {
   onDelete: (order: OrderManagement) => void
   onSettlePayment: (order: OrderManagement) => void
   onToggleFlag: (orderId: string, flag: string, value: boolean) => void
+  /** Tick or untick a custom step. */
+  onToggleStep: (orderId: string, stepId: string, value: boolean) => void
+  /** Switched-on order steps, in order. */
+  steps: OrderStep[]
   onCompleteOrder: (order: OrderManagement) => void
   updatingOrderId: string | null
 }
 
-const PENDING_HEADERS = ['Bill & Date', 'Customer', 'Logistics', 'Order Form', 'Signed Bill', 'Delivered', 'Clearance', 'Amount', 'Actions']
 const COMPLETED_HEADERS = ['Bill & Date', 'Customer', 'Logistics', 'Completed On', 'Amount', 'Payment', 'Actions']
 const ALL_HEADERS = ['Bill & Date', 'Customer', 'Logistics', 'Status', 'Progress', 'Amount', 'Actions']
-
-/** Header highlighted in the Pending tab when a "pending on" filter is active. */
-const FILTER_HEADER: Record<PendingFilter, string | null> = {
-  all: null,
-  order_form: 'Order Form',
-  delivery: 'Delivered',
-  signed_bill: 'Signed Bill',
-  payment: 'Clearance',
-}
-
-const PENDING_EMPTY: Record<PendingFilter, string> = {
-  all: 'No pending orders',
-  order_form: 'No orders waiting for an order form',
-  delivery: 'No orders waiting for delivery',
-  signed_bill: 'No orders waiting for a signed bill',
-  payment: 'No orders waiting for payment',
-}
 
 function ProgressChip({ label, done }: { label: string; done: boolean }) {
   return (
@@ -68,11 +55,14 @@ function SkeletonRow({ cols }: { cols: number }) {
   )
 }
 
-export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all', onEdit, onDelete, onSettlePayment, onToggleFlag, onCompleteOrder, updatingOrderId }: OrdersTableProps) {
+export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all', onEdit, onDelete, onSettlePayment, onToggleFlag, onToggleStep, steps, onCompleteOrder, updatingOrderId }: OrdersTableProps) {
   const router = useRouter()
   const isEmpty = !loading && orders.length === 0
-  const headers = activeTab === 'Pending' ? PENDING_HEADERS : activeTab === 'All' ? ALL_HEADERS : COMPLETED_HEADERS
-  const highlightHeader = activeTab === 'Pending' ? FILTER_HEADER[pendingFilter] : null
+  const pendingHeaders = ['Bill & Date', 'Customer', 'Logistics', ...steps.map(st => st.name), 'Amount', 'Actions']
+  const headers = activeTab === 'Pending' ? pendingHeaders : activeTab === 'All' ? ALL_HEADERS : COMPLETED_HEADERS
+  const filterStep = pendingFilter === 'all' ? null : steps.find(st => stepKey(st) === pendingFilter) ?? null
+  const highlightHeader = activeTab === 'Pending' ? filterStep?.name ?? null : null
+  const pendingEmpty = filterStep ? `No orders waiting on ${filterStep.name.toLowerCase()}` : 'No pending orders'
   const cols = headers.length
 
   return (
@@ -86,7 +76,7 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
         }
       `}</style>
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', minWidth: activeTab === 'Pending' ? '950px' : activeTab === 'All' ? '900px' : '750px', borderCollapse: 'collapse' }}>
+        <table style={{ width: '100%', minWidth: activeTab === 'Pending' ? `${700 + steps.length * 110}px` : activeTab === 'All' ? '900px' : '750px', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-color)' }}>
               {headers.map(h => (
@@ -105,7 +95,7 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
                       ? <ShoppingCart size={48} style={{ color: 'var(--text-muted)' }} />
                       : <CheckCircle2 size={48} style={{ color: 'var(--success)', opacity: 0.4 }} />}
                     <p style={{ fontSize: '16px', fontWeight: 500, color: 'var(--text-primary)', margin: 0 }}>
-                      {activeTab === 'Pending' ? PENDING_EMPTY[pendingFilter] : activeTab === 'All' ? 'No orders yet' : 'No completed orders yet'}
+                      {activeTab === 'Pending' ? pendingEmpty : activeTab === 'All' ? 'No orders yet' : 'No completed orders yet'}
                     </p>
                     <p style={{ fontSize: '14px', color: 'var(--text-muted)', textAlign: 'center', margin: 0 }}>
                       {activeTab === 'Pending' && pendingFilter !== 'all'
@@ -156,7 +146,10 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
                     <td style={{ padding: '14px 16px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <Truck size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-                        <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{order.logistics_company_name || 'N/A'}</span>
+                        <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                          {order.logistics_company_name || 'Not shipped'}
+                          {order.logistics_service_name && <span style={{ color: 'var(--text-muted)' }}> · {order.logistics_service_name}</span>}
+                        </span>
                       </div>
                       <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0', fontStyle: 'italic' }}>
                         {order.courier_details || 'Self Pickup'}
@@ -165,57 +158,46 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
 
                     {activeTab === 'Pending' ? (
                       <>
-                        {/* Col 4 — Order Form */}
-                        <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                          <button type="button"
-                            onClick={() => !isUpdating && onToggleFlag(order.order_id, 'order_form_received', !order.order_form_received)}
-                            disabled={isUpdating}
-                            title={order.order_form_received ? 'Click to mark as NOT received' : 'Click to mark as received'}
-                            style={{ background: 'none', border: 'none', cursor: isUpdating ? 'not-allowed' : 'pointer', padding: '4px', borderRadius: '6px', display: 'inline-flex', transition: 'all 150ms' }}
-                            onMouseEnter={e => { if (!isUpdating) e.currentTarget.style.boxShadow = '0 0 0 3px rgba(14,165,160,0.15)' }}
-                            onMouseLeave={e => e.currentTarget.style.boxShadow = 'none'}>
-                            <StatusIcon value={order.order_form_received} size="sm" />
-                          </button>
-                        </td>
-
-                        {/* Col 5 — Signed Bill */}
-                        <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                          <button type="button"
-                            onClick={() => !isUpdating && onToggleFlag(order.order_id, 'signed_bill_received', !order.signed_bill_received)}
-                            disabled={isUpdating}
-                            title={order.signed_bill_received ? 'Click to mark as NOT received' : 'Click to mark as received'}
-                            style={{ background: 'none', border: 'none', cursor: isUpdating ? 'not-allowed' : 'pointer', padding: '4px', borderRadius: '6px', display: 'inline-flex', transition: 'all 150ms' }}
-                            onMouseEnter={e => { if (!isUpdating) e.currentTarget.style.boxShadow = '0 0 0 3px rgba(14,165,160,0.15)' }}
-                            onMouseLeave={e => e.currentTarget.style.boxShadow = 'none'}>
-                            <StatusIcon value={order.signed_bill_received} size="sm" />
-                          </button>
-                        </td>
-
-                        {/* Col 6 — Delivered */}
-                        <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                          <button type="button"
-                            onClick={() => !isUpdating && onToggleFlag(order.order_id, 'delivered', !order.delivered)}
-                            disabled={isUpdating}
-                            title={order.delivered ? 'Click to mark as NOT delivered' : 'Click to mark as delivered'}
-                            style={{ background: 'none', border: 'none', cursor: isUpdating ? 'not-allowed' : 'pointer', padding: '4px', borderRadius: '6px', display: 'inline-flex', transition: 'all 150ms' }}
-                            onMouseEnter={e => { if (!isUpdating) e.currentTarget.style.boxShadow = '0 0 0 3px rgba(14,165,160,0.15)' }}
-                            onMouseLeave={e => e.currentTarget.style.boxShadow = 'none'}>
-                            <StatusIcon value={order.delivered} size="sm" />
-                          </button>
-                        </td>
-
-                        {/* Col 7 — Clearance (opens settlement modal) */}
-                        <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                          <button type="button"
-                            onClick={() => onSettlePayment(order)}
-                            title={order.bill_cleared ? 'View payment details' : 'Click to record payment'}
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', borderRadius: '6px', display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '4px', transition: 'all 150ms' }}
-                            onMouseEnter={e => e.currentTarget.style.boxShadow = '0 0 0 3px rgba(14,165,160,0.2)'}
-                            onMouseLeave={e => e.currentTarget.style.boxShadow = 'none'}>
-                            <StatusIcon value={order.bill_cleared} size="sm" />
-                            <PaymentBadge status={order.payment_status} />
-                          </button>
-                        </td>
+                        {/* One column per switched-on step, in the business's order */}
+                        {steps.map(st => {
+                          const done = isStepDone(order, st)
+                          if (st.builtin === 'payment') {
+                            return (
+                              <td key={st.id} style={{ padding: '14px 16px', textAlign: 'center' }}>
+                                <button type="button"
+                                  onClick={() => onSettlePayment(order)}
+                                  title={order.bill_cleared ? 'View payment details' : 'Click to record payment'}
+                                  aria-label={`${st.name}: ${order.bill_cleared ? 'view payment details' : 'record payment'}`}
+                                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', borderRadius: '6px', display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '4px', transition: 'all 150ms' }}
+                                  onMouseEnter={e => e.currentTarget.style.boxShadow = '0 0 0 3px rgba(13,115,119,0.2)'}
+                                  onMouseLeave={e => e.currentTarget.style.boxShadow = 'none'}>
+                                  <StatusIcon value={order.bill_cleared} size="sm" />
+                                  <PaymentBadge status={order.payment_status} />
+                                </button>
+                              </td>
+                            )
+                          }
+                          const toggle = () => {
+                            if (isUpdating) return
+                            if (st.builtin && st.builtin !== 'payment') onToggleFlag(order.order_id, BUILTIN_FLAG[st.builtin], !done)
+                            else onToggleStep(order.order_id, st.id, !done)
+                          }
+                          return (
+                            <td key={st.id} style={{ padding: '14px 16px', textAlign: 'center' }}>
+                              <button type="button"
+                                onClick={toggle}
+                                disabled={isUpdating}
+                                title={done ? `Click to mark ${st.name} as not done` : `Click to mark ${st.name} as done`}
+                                aria-label={`${st.name}: ${done ? 'done' : 'not done'}`}
+                                aria-pressed={done}
+                                style={{ background: 'none', border: 'none', cursor: isUpdating ? 'not-allowed' : 'pointer', padding: '4px', borderRadius: '6px', display: 'inline-flex', transition: 'all 150ms' }}
+                                onMouseEnter={e => { if (!isUpdating) e.currentTarget.style.boxShadow = '0 0 0 3px rgba(13,115,119,0.15)' }}
+                                onMouseLeave={e => e.currentTarget.style.boxShadow = 'none'}>
+                                <StatusIcon value={done} size="sm" />
+                              </button>
+                            </td>
+                          )
+                        })}
 
                         {/* Col 8 — Amount */}
                         <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
@@ -280,10 +262,7 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
                         {/* Col 5 — Progress */}
                         <td style={{ padding: '14px 16px' }}>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', maxWidth: '220px' }}>
-                            <ProgressChip label="Form" done={order.order_form_received} />
-                            <ProgressChip label="Delivered" done={order.delivered} />
-                            <ProgressChip label="Signed" done={order.signed_bill_received} />
-                            <ProgressChip label="Paid" done={order.bill_cleared} />
+                            {steps.map(st => <ProgressChip key={st.id} label={st.name} done={isStepDone(order, st)} />)}
                           </div>
                         </td>
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -8,8 +9,10 @@ import {
   Users,
   ShoppingCart,
   BarChart3,
-  Settings,
+  SlidersHorizontal,
   LogOut,
+  UserCircle,
+  ChevronUp,
   Search,
   X,
 } from 'lucide-react'
@@ -36,7 +39,7 @@ const NAV_ITEMS = [
     section: 'Admin',
     adminOnly: true,
     items: [
-      { href: '/settings', label: 'Settings', icon: Settings },
+      { href: '/settings', label: 'Customisation', icon: SlidersHorizontal },
     ],
   },
 ]
@@ -62,6 +65,20 @@ export function Sidebar({ open = false, onClose, onOpenSearch }: SidebarProps) {
     router.push('/login')
   }
 
+  // Profile menu at the bottom of the sidebar
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
+  }, [menuOpen])
+  const isAdmin = userRole === 'owner' || userRole === 'admin'
+  function go(href: string) { setMenuOpen(false); onClose?.(); router.push(href) }
+
   function isActive(href: string) {
     if (href === '/') return pathname === '/'
     return pathname.startsWith(href)
@@ -77,7 +94,7 @@ export function Sidebar({ open = false, onClose, onOpenSearch }: SidebarProps) {
   const roleBadgeColors: Record<string, string> = {
     owner: '#7DD3C0',
     admin: 'var(--warning)',
-    staff: 'var(--text-muted)',
+    staff: 'var(--navy-text-muted)',
   }
 
   return (
@@ -206,69 +223,47 @@ export function Sidebar({ open = false, onClose, onOpenSearch }: SidebarProps) {
         ))}
       </nav>
 
-      {/* ── Bottom: User + Logout ────────────────────────── */}
-      <div
-        className="px-3 py-4"
-        style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
-      >
-        {/* User info — click to navigate to profile page */}
+      {/* ── Bottom: profile button with its menu ─────────── */}
+      <div ref={menuRef} className="relative px-3 py-4" style={{ borderTop: '1px solid var(--navy-800)' }}>
+        {menuOpen && (
+          <div role="menu" aria-label="Profile menu" className="palette-enter absolute left-3 right-3 bottom-full mb-2 rounded-xl p-1.5 shadow-lg"
+            style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>
+            <div className="px-3 py-2 mb-1" style={{ borderBottom: '1px solid var(--border-color)' }}>
+              <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{fullName}</p>
+              <p className="text-[12px] capitalize" style={{ color: 'var(--text-muted)' }}>{userRole} · {businessName}</p>
+            </div>
+            <button type="button" role="menuitem" onClick={() => go('/profile')} className="profile-menu-item">
+              <UserCircle size={16} aria-hidden="true" /> My profile
+            </button>
+            {isAdmin && (
+              <button type="button" role="menuitem" onClick={() => go('/settings')} className="profile-menu-item">
+                <SlidersHorizontal size={16} aria-hidden="true" /> Customisation
+              </button>
+            )}
+            <button type="button" role="menuitem" onClick={handleLogout} className="profile-menu-item is-danger">
+              <LogOut size={16} aria-hidden="true" /> Sign out
+            </button>
+          </div>
+        )}
         <button
           id="sidebar-user-profile"
           type="button"
-          onClick={() => { onClose?.(); router.push('/profile') }}
-          aria-label="View profile"
-          className="w-full flex items-center gap-3 px-3 py-3 rounded-xl mb-1 text-left transition-all duration-150"
-          style={{ background: 'rgba(255,255,255,0.03)', border: 'none', cursor: 'pointer' }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.07)')}
-          onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.03)')}
+          onClick={() => setMenuOpen(v => !v)}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          className="sidebar-profile w-full flex items-center gap-3 px-3 py-3 rounded-xl text-left"
         >
-          {/* Avatar */}
-          <div
-            className="flex items-center justify-center w-9 h-9 rounded-full shrink-0 text-sm font-semibold"
-            style={{
-              background: 'var(--teal-500)',
-              color: '#ffffff',
-            }}
-          >
+          <div className="flex items-center justify-center w-9 h-9 rounded-full shrink-0 text-sm font-semibold" style={{ background: 'var(--sidebar-active)', color: '#ffffff' }}>
             {initials}
           </div>
           <div className="min-w-0 flex-1">
-            <p
-              className="text-sm font-medium truncate"
-              style={{ color: 'var(--navy-text)' }}
-            >
-              {fullName}
-            </p>
-            {/* Role badge */}
-            <span
-              className="inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded-md capitalize mt-0.5"
-              style={{
-                background: 'rgba(255,255,255,0.07)',
-                color: roleBadgeColors[userRole] ?? 'var(--text-muted)',
-              }}
-            >
+            <p className="text-sm font-medium truncate" style={{ color: 'var(--navy-text)' }}>{fullName}</p>
+            <span className="inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded-md capitalize mt-0.5"
+              style={{ background: 'rgba(255,255,255,0.07)', color: roleBadgeColors[userRole] ?? 'var(--navy-text-muted)' }}>
               {userRole}
             </span>
           </div>
-        </button>
-
-        {/* Logout */}
-        <button
-          id="sidebar-logout-button"
-          onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150"
-          style={{ color: 'var(--navy-text-muted)' }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = 'rgba(239,68,68,0.10)'
-            e.currentTarget.style.color = '#FC8181'
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'transparent'
-            e.currentTarget.style.color = 'var(--navy-text-muted)'
-          }}
-        >
-          <LogOut size={16} />
-          Sign out
+          <ChevronUp size={16} aria-hidden="true" style={{ color: 'var(--navy-text-muted)', transform: menuOpen ? 'none' : 'rotate(180deg)', transition: 'transform 200ms' }} />
         </button>
       </div>
     </aside>

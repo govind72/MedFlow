@@ -3,7 +3,9 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
-import type { OrderManagement, OrdersSummaryCounts } from '@/lib/types/database'
+import type { OrderManagement, OrdersSummaryCounts, OrderStep } from '@/lib/types/database'
+import { useLookups } from '@/contexts/LookupsContext'
+import { DEFAULT_ORDER_STEPS, allStepsDone, isStepDone, stepKey } from '@/lib/orderSteps'
 
 // ── Types for create/update/payment inputs ────────────────────────────────────
 export interface CreateOrderInput {
@@ -12,6 +14,8 @@ export interface CreateOrderInput {
   bill_number?: string | null
   order_date: string
   logistics_company_id?: string | null
+  /** Leave out when no service is picked (keeps working before the services migration). */
+  logistics_service_id?: string | null
   courier_details?: string | null
   total_amount: number
   order_form_received: boolean
@@ -23,6 +27,8 @@ export interface UpdateOrderInput {
   bill_number?: string | null
   order_date?: string
   logistics_company_id?: string | null
+  /** undefined = leave as is, null = clear. */
+  logistics_service_id?: string | null
   courier_details?: string | null
   total_amount?: number
   order_form_received?: boolean
@@ -42,26 +48,57 @@ export interface RecordPaymentInput {
 type OrderFlag = 'order_form_received' | 'signed_bill_received' | 'delivered'
 
 export type OrdersTab = 'All' | 'Pending' | 'Completed'
-export type PendingFilter = 'all' | 'order_form' | 'delivery' | 'signed_bill' | 'payment'
+/** 'all', a built-in step key (order_form, delivery, signed_bill, payment) or a custom step id. */
+export type PendingFilter = string
 
-export interface PendingBreakdown {
-  all: number
-  order_form: number
-  delivery: number
-  signed_bill: number
-  payment: number
-}
+/** Number of pending orders waiting on each step, keyed like PendingFilter. */
+export type PendingBreakdown = Record<string, number> & { all: number }
 
 /** True when the order is still waiting on the given step. */
-export function isPendingOn(order: OrderManagement, filter: PendingFilter): boolean {
-  switch (filter) {
-    case 'order_form': return !order.order_form_received
-    case 'delivery': return !order.delivered
-    case 'signed_bill': return !order.signed_bill_received
-    case 'payment': return !order.bill_cleared
-    default: return true
-  }
+export function isPendingOn(order: OrderManagement, filter: PendingFilter, steps: OrderStep[] = DEFAULT_ORDER_STEPS): boolean {
+  if (filter === 'all') return true
+  const step = steps.find(s => stepKey(s) === filter)
+  return step ? !isStepDone(order, step) : false
 }
+
+type OrderExtras = { logistics_company_id: string | null; logistics_service_id: string | null; logistics_service_name: string | null; step_progress: Record<string, boolean> }
+
+/** Columns the order view doesn't have yet: partner and service ids, and custom step ticks. */
+async function fetchOrderExtras(supabase: ReturnType<typeof createClient>, businessId: string, orderId?: string) {
+  let ordersQ = supabase.from('orders').select('id, logistics_company_id, logistics_service_id').eq('business_id', businessId)
+  let progressQ = supabase.from('order_step_progress').select('order_id, step_id, done').eq('business_id', businessId)
+  if (orderId) { ordersQ = ordersQ.eq('id', orderId); progressQ = progressQ.eq('order_id', orderId) }
+  const [ordersRes, servicesRes, progressRes] = await Promise.all([
+    ordersQ,
+    supabase.from('logistics_services').select('id, name').eq('business_id', businessId),
+    progressQ,
+  ])
+  // Before the migration these tables/columns don't exist: fall back quietly.
+  let rows = ordersRes.data as { id: string; logistics_company_id: string | null; logistics_service_id: string | null }[] | null
+  if (ordersRes.error) {
+    let q = supabase.from('orders').select('id, logistics_company_id').eq('business_id', businessId)
+    if (orderId) q = q.eq('id', orderId)
+    const { data } = await q
+    rows = ((data ?? []) as { id: string; logistics_company_id: string | null }[]).map(r => ({ ...r, logistics_service_id: null }))
+  }
+  const serviceName = new Map(((servicesRes.data ?? []) as { id: string; name: string }[]).map(s => [s.id, s.name]))
+  const progress = new Map<string, Record<string, boolean>>()
+  for (const r of (progressRes.data ?? []) as { order_id: string; step_id: string; done: boolean }[]) {
+    progress.set(r.order_id, { ...(progress.get(r.order_id) ?? {}), [r.step_id]: r.done })
+  }
+  const extras = new Map<string, OrderExtras>()
+  for (const r of rows ?? []) {
+    extras.set(r.id, {
+      logistics_company_id: r.logistics_company_id,
+      logistics_service_id: r.logistics_service_id,
+      logistics_service_name: r.logistics_service_id ? serviceName.get(r.logistics_service_id) ?? null : null,
+      step_progress: progress.get(r.id) ?? {},
+    })
+  }
+  return extras
+}
+
+const withExtras = (o: OrderManagement, extras: Map<string, OrderExtras>): OrderManagement => ({ ...o, ...(extras.get(o.order_id) ?? {}) })
 
 interface OperationResult {
   success: boolean
@@ -75,7 +112,8 @@ export function useOrders(
   pendingFilter: PendingFilter = 'all'
 ) {
   const { businessId } = useBusinessContext()
-  const [orders, setOrders] = useState<OrderManagement[]>([])
+  const { orderSteps } = useLookups()
+  const [rawOrders, setOrders] = useState<OrderManagement[]>([])
   const [counts, setCounts] = useState<OrdersSummaryCounts | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -89,7 +127,7 @@ export function useOrders(
     if (!hasLoaded.current) setLoading(true)
     setError(null)
     const supabase = createClient()
-    const [ordersRes, countsRes] = await Promise.all([
+    const [ordersRes, countsRes, extras] = await Promise.all([
       supabase
         .from('v_order_management')
         .select('*')
@@ -100,11 +138,12 @@ export function useOrders(
         .select('*')
         .eq('business_id', businessId)
         .single(),
+      fetchOrderExtras(supabase, businessId),
     ])
     if (ordersRes.error) {
       setError(ordersRes.error.message)
     } else {
-      setOrders((ordersRes.data ?? []) as OrderManagement[])
+      setOrders(((ordersRes.data ?? []) as OrderManagement[]).map(o => withExtras(o, extras)))
       hasLoaded.current = true
     }
     if (!countsRes.error && countsRes.data) {
@@ -142,6 +181,14 @@ export function useOrders(
           timer = setTimeout(() => { fetchOrders() }, 400)
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'order_step_progress', filter: `business_id=eq.${businessId}` },
+        () => {
+          clearTimeout(timer)
+          timer = setTimeout(() => { fetchOrders() }, 400)
+        }
+      )
       .subscribe()
     channelRef.current = channel
     return () => {
@@ -161,6 +208,7 @@ export function useOrders(
         bill_number: data.bill_number || null,
         order_date: data.order_date,
         logistics_company_id: data.logistics_company_id || null,
+        ...(data.logistics_service_id ? { logistics_service_id: data.logistics_service_id } : {}),
         courier_details: data.courier_details || null,
         total_amount: data.total_amount,
         order_form_received: data.order_form_received,
@@ -186,6 +234,7 @@ export function useOrders(
         ...(data.bill_number !== undefined && { bill_number: data.bill_number }),
         ...(data.order_date !== undefined && { order_date: data.order_date }),
         ...(data.logistics_company_id !== undefined && { logistics_company_id: data.logistics_company_id || null }),
+        ...(data.logistics_service_id !== undefined && { logistics_service_id: data.logistics_service_id || null }),
         ...(data.courier_details !== undefined && { courier_details: data.courier_details || null }),
         ...(data.total_amount !== undefined && { total_amount: data.total_amount }),
         ...(data.order_form_received !== undefined && { order_form_received: data.order_form_received }),
@@ -225,7 +274,7 @@ export function useOrders(
       fetchCounts(),
     ])
     if (fresh) {
-      setOrders(prev => prev.map(o => o.order_id === id ? fresh as OrderManagement : o))
+      setOrders(prev => prev.map(o => o.order_id === id ? { ...o, ...(fresh as OrderManagement) } : o))
     }
     return { success: true }
   }, [fetchCounts])
@@ -307,23 +356,44 @@ export function useOrders(
 
     if (fresh) {
       setOrders(prev =>
-        prev.map(o => o.order_id === data.order_id ? fresh as OrderManagement : o)
+        prev.map(o => o.order_id === data.order_id ? { ...o, ...(fresh as OrderManagement) } : o)
       )
     }
     return { success: true }
   }, [fetchCounts])
 
+  /** Tick or untick a custom order step. */
+  const toggleStep = useCallback(async (orderId: string, stepId: string, done: boolean): Promise<OperationResult> => {
+    const setDone = (value: boolean) => setOrders(prev => prev.map(o => o.order_id === orderId
+      ? { ...o, step_progress: { ...(o.step_progress ?? {}), [stepId]: value } }
+      : o))
+    setDone(done)
+    const supabase = createClient()
+    const { error: err } = await supabase
+      .from('order_step_progress')
+      .upsert({ order_id: orderId, step_id: stepId, business_id: businessId, done }, { onConflict: 'order_id,step_id' })
+    if (err) {
+      setDone(!done)
+      return { success: false, error: err.message }
+    }
+    return { success: true }
+  }, [businessId])
+
   // ── Computed ──────────────────────────────────────────────────────────────
+  // "Ready to complete" follows the business's own steps: every switched-on step is done.
+  const activeSteps = useMemo(() => orderSteps.filter(st => st.is_active), [orderSteps])
+  const orders = useMemo(
+    () => rawOrders.map(o => ({ ...o, is_completable: o.order_status === 'Pending' && allStepsDone(o, activeSteps) })),
+    [rawOrders, activeSteps]
+  )
   const pendingOrders = useMemo(() => orders.filter(o => o.order_status === 'Pending'), [orders])
   const completedOrders = useMemo(() => orders.filter(o => o.order_status === 'Completed'), [orders])
 
-  const pendingBreakdown = useMemo<PendingBreakdown>(() => ({
-    all: pendingOrders.length,
-    order_form: pendingOrders.filter(o => isPendingOn(o, 'order_form')).length,
-    delivery: pendingOrders.filter(o => isPendingOn(o, 'delivery')).length,
-    signed_bill: pendingOrders.filter(o => isPendingOn(o, 'signed_bill')).length,
-    payment: pendingOrders.filter(o => isPendingOn(o, 'payment')).length,
-  }), [pendingOrders])
+  const pendingBreakdown = useMemo<PendingBreakdown>(() => {
+    const out: PendingBreakdown = { all: pendingOrders.length }
+    for (const st of activeSteps) out[stepKey(st)] = pendingOrders.filter(o => !isStepDone(o, st)).length
+    return out
+  }, [pendingOrders, activeSteps])
 
   const filteredOrders = useMemo(() => {
     let source: OrderManagement[]
@@ -334,7 +404,7 @@ export function useOrders(
     } else {
       source = pendingFilter === 'all'
         ? pendingOrders
-        : pendingOrders.filter(o => isPendingOn(o, pendingFilter))
+        : pendingOrders.filter(o => isPendingOn(o, pendingFilter, activeSteps))
     }
     const q = searchQuery.trim().toLowerCase()
     if (!q) return source
@@ -343,7 +413,7 @@ export function useOrders(
       o.customer_name?.toLowerCase().includes(q) ||
       o.customer_city?.toLowerCase().includes(q)
     )
-  }, [activeTab, orders, pendingOrders, completedOrders, pendingFilter, searchQuery])
+  }, [activeTab, orders, pendingOrders, completedOrders, pendingFilter, searchQuery, activeSteps])
 
   return {
     orders,
@@ -362,5 +432,7 @@ export function useOrders(
     completeOrder,
     deleteOrder,
     recordPayment,
+    toggleStep,
+    activeSteps,
   }
 }

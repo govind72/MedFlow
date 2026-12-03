@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Check, ExternalLink, Loader2, Pencil, Plus, Trash2,
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
-import type { LogisticsCompany } from '@/lib/types/database'
+import type { LogisticsCompany, LogisticsService } from '@/lib/types/database'
 import { Button, Card, EmptyRow, Field, Toggle, inputStyle } from './ui'
 
 interface Draft {
@@ -34,9 +34,70 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
   )
 }
 
+/** Service names a partner offers that you use, e.g. Express or Surface. */
+function ServicesRow({ partner, services, ready, onChanged }: { partner: LogisticsCompany; services: LogisticsService[]; ready: boolean; onChanged: () => Promise<void> }) {
+  const { businessId } = useBusinessContext()
+  const [name, setName] = useState('')
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function add() {
+    const n = name.trim()
+    if (!n) return
+    if (services.some(s => s.name.toLowerCase() === n.toLowerCase())) { toast.error(`${partner.name} already has ${n}`); return }
+    setBusy(true)
+    const { error } = await createClient().from('logistics_services').insert({
+      business_id: businessId, logistics_company_id: partner.id, name: n, sort_order: (services.at(-1)?.sort_order ?? 0) + 1,
+    })
+    setBusy(false)
+    if (error) { toast.error(error.message); return }
+    setName('')
+    await onChanged()
+  }
+
+  async function remove(sv: LogisticsService) {
+    setBusy(true)
+    // Orders that used it keep their partner; only the service name is cleared.
+    const { error } = await createClient().from('logistics_services').delete().eq('id', sv.id)
+    setBusy(false)
+    if (error) toast.error(error.message)
+    else { toast.success(`${sv.name} removed from ${partner.name}`); await onChanged() }
+  }
+
+  if (!ready) return null
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
+      <span style={{ fontSize: '12px', color: 'var(--text-secondary)', marginRight: 2 }}>Services:</span>
+      {services.length === 0 && !open && <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>None yet</span>}
+      {services.map(sv => (
+        <span key={sv.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '12px', fontWeight: 600, padding: '2px 4px 2px 10px', borderRadius: 9999, background: 'var(--teal-50)', color: 'var(--teal-text)' }}>
+          {sv.name}
+          <button type="button" aria-label={`Remove ${sv.name}`} title={`Remove ${sv.name}`} disabled={busy} onClick={() => remove(sv)}
+            style={{ display: 'flex', background: 'none', border: 'none', padding: 2, borderRadius: 9999, cursor: 'pointer', color: 'var(--teal-text)' }}><X size={12} /></button>
+        </span>
+      ))}
+      {open ? (
+        <form onSubmit={e => { e.preventDefault(); add() }} style={{ display: 'inline-flex', gap: 6 }}>
+          <input autoFocus aria-label={`New service for ${partner.name}`} style={{ ...inputStyle, width: 170, padding: '4px 10px', fontSize: '13px' }} maxLength={40}
+            placeholder="e.g. Express" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { setOpen(false); setName('') } }} />
+          <Button small type="submit" disabled={busy || !name.trim()}>{busy ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Add</Button>
+          <Button small variant="ghost" onClick={() => { setOpen(false); setName('') }}>Done</Button>
+        </form>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '12px', fontWeight: 600, padding: '2px 10px', borderRadius: 9999, border: '1px dashed var(--border-md)', background: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <Plus size={12} /> Add service
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function DeliveryPartnersEditor() {
   const { businessId } = useBusinessContext()
   const [partners, setPartners] = useState<LogisticsCompany[]>([])
+  const [services, setServices] = useState<LogisticsService[]>([])
+  const [servicesReady, setServicesReady] = useState(false)
   const [usage, setUsage] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
   const [adding, setAdding] = useState(false)
@@ -46,11 +107,14 @@ export function DeliveryPartnersEditor() {
 
   const load = useCallback(async () => {
     const supabase = createClient()
-    const [pRes, oRes] = await Promise.all([
+    const [pRes, oRes, sRes] = await Promise.all([
       supabase.from('logistics_companies').select('*').eq('business_id', businessId)
         .order('sort_order').order('name'),
       supabase.from('orders').select('logistics_company_id').eq('business_id', businessId).not('logistics_company_id', 'is', null),
+      supabase.from('logistics_services').select('*').eq('business_id', businessId).order('sort_order').order('name'),
     ])
+    setServicesReady(!sRes.error)
+    setServices((sRes.data ?? []) as LogisticsService[])
     if (pRes.error) {
       toast.error(pRes.error.message)
     } else {
@@ -123,18 +187,15 @@ export function DeliveryPartnersEditor() {
     order[index].sort_order = index + dir + 1
     order[index + dir].sort_order = index + 1
     await run(partners[index].id, async () => {
-      for (const row of order) {
-        const { error } = await supabase.from('logistics_companies').update({ sort_order: row.sort_order }).eq('id', row.id)
-        if (error) return { error }
-      }
-      return { error: null }
+      const results = await Promise.all(order.map(row => supabase.from('logistics_companies').update({ sort_order: row.sort_order }).eq('id', row.id)))
+      return { error: results.find(r => r.error)?.error ?? null }
     })
   }
 
   return (
     <Card
       title="Delivery partners"
-      description="Couriers and transporters you can pick when creating an order."
+      description="Couriers and transporters you can pick when creating an order, and the services you use with each one (for example Express or Surface)."
       action={!adding && <Button onClick={() => { setEditingId(null); setDraft(EMPTY); setAdding(true) }}><Plus size={16} /> Add delivery partner</Button>}
     >
       {adding && (
@@ -186,6 +247,7 @@ export function DeliveryPartnersEditor() {
                     {p.phone && <span>{p.phone}</span>}
                     {p.tracking_url && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}><ExternalLink size={11} /> Tracking link set</span>}
                   </p>
+                  <ServicesRow partner={p} services={services.filter(sv => sv.logistics_company_id === p.id)} ready={servicesReady} onChanged={load} />
                 </div>
                 <span style={{ fontSize: '12px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{used} orders</span>
                 {busy && <Loader2 size={14} className="animate-spin" style={{ color: 'var(--teal-500)' }} />}

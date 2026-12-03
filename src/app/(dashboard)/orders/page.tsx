@@ -31,7 +31,7 @@ export default function OrdersPage() {
   // Dashboard links can open a specific "pending on" filter, e.g. /orders?pending=delivery
   useEffect(() => {
     const p = new URLSearchParams(window.location.search).get('pending')
-    if (p && ['order_form', 'delivery', 'signed_bill', 'payment'].includes(p)) {
+    if (p) {
       Promise.resolve().then(() => { setActiveTab('Pending'); setPendingFilter(p as PendingFilter) })
       window.history.replaceState(null, '', window.location.pathname)
     }
@@ -57,6 +57,8 @@ export default function OrdersPage() {
     completeOrder,
     deleteOrder,
     recordPayment,
+    toggleStep,
+    activeSteps,
   } = useOrders(activeTab, searchQuery, pendingFilter)
 
   // ── Handlers ───────────────────────────────────────────────────────────────
@@ -86,6 +88,8 @@ export default function OrdersPage() {
       ...data,
       bill_number: data.bill_number || null,
       logistics_company_id: data.logistics_company_id || null,
+      // Only touch the service column when there is one to set or clear.
+      logistics_service_id: data.logistics_service_id || (selectedOrder.logistics_service_id ? null : undefined),
       courier_details: data.courier_details || null,
     })
     if (success) {
@@ -108,6 +112,13 @@ export default function OrdersPage() {
     if (error) {
       toast.error(`Failed to update ${flag.replace(/_/g, ' ')}`)
     }
+    setUpdatingOrderId(null)
+  }
+
+  async function handleToggleStep(orderId: string, stepId: string, value: boolean) {
+    setUpdatingOrderId(orderId)
+    const { error } = await toggleStep(orderId, stepId, value)
+    if (error) toast.error(error)
     setUpdatingOrderId(null)
   }
 
@@ -221,6 +232,7 @@ export default function OrdersPage() {
       {activeTab === 'Pending' && (
         <div style={{ marginTop: '20px' }}>
           <OrderStatCards
+            steps={activeSteps}
             breakdown={pendingBreakdown}
             loading={loading}
             activeFilter={pendingFilter}
@@ -269,6 +281,8 @@ export default function OrdersPage() {
           onDelete={order => { setSelectedOrder(order); setDeleteDialogOpen(true) }}
           onSettlePayment={order => { setSelectedOrder(order); setSettlementModalOpen(true) }}
           onToggleFlag={handleToggleFlag}
+          onToggleStep={handleToggleStep}
+          steps={activeSteps}
           onCompleteOrder={handleCompleteOrder}
           updatingOrderId={updatingOrderId}
         />

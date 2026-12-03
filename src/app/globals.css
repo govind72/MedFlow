@@ -372,3 +372,19 @@ tbody tr:hover { background-color: rgba(248, 250, 252, 0.7); }
   border-color: var(--teal-500) !important;
   box-shadow: 0 0 0 4px rgba(13, 115, 119, 0.1) !important;
 }
+
+/* Dashboard pipeline: one column per order step on wider screens */
+@media (min-width: 768px) {
+  .pipeline-steps { grid-template-columns: repeat(var(--steps, 4), minmax(0, 1fr)); }
+}
+
+/* Sidebar profile button and its menu */
+.sidebar-profile { background: rgba(255, 255, 255, 0.03); transition: background-color 200ms; }
+.sidebar-profile:hover, .sidebar-profile[aria-expanded='true'] { background: var(--navy-800); }
+.profile-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 12px; border-radius: 8px; font-size: 14px; text-align: left;
+  color: var(--text-secondary); transition: background-color 150ms, color 150ms;
+}
+.profile-menu-item:hover { background: var(--bg-subtle); color: var(--text-primary); }
+.profile-menu-item.is-danger:hover { background: var(--danger-bg); color: var(--danger-text); }

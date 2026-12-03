@@ -2,18 +2,20 @@
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useCallback, useEffect, useState } from 'react'
-import { Settings, Building2, Lock, Tags, Truck, Users, AlertTriangle } from 'lucide-react'
+import { SlidersHorizontal, Building2, Lock, Tags, Truck, Users, AlertTriangle, ListChecks } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { useLookups } from '@/contexts/LookupsContext'
 import { LookupListEditor } from '@/components/settings/LookupListEditor'
 import { DeliveryPartnersEditor } from '@/components/settings/DeliveryPartnersEditor'
 import { BusinessProfileForm } from '@/components/settings/BusinessProfileForm'
+import { OrderStepsEditor } from '@/components/settings/OrderStepsEditor'
 
-type Tab = 'delivery' | 'categories' | 'customer-types' | 'business'
+type Tab = 'delivery' | 'steps' | 'categories' | 'customer-types' | 'business'
 
 const TABS: { id: Tab; label: string; icon: typeof Truck }[] = [
   { id: 'delivery', label: 'Delivery partners', icon: Truck },
+  { id: 'steps', label: 'Order steps', icon: ListChecks },
   { id: 'categories', label: 'Medicine categories', icon: Tags },
   { id: 'customer-types', label: 'Customer types', icon: Users },
   { id: 'business', label: 'Business profile', icon: Building2 },
@@ -29,6 +31,11 @@ export default function SettingsPage() {
   const { userRole, businessId } = useBusinessContext()
   const { categories, customerTypes, settingsReady, loading, refresh } = useLookups()
   const [tab, setTab] = useState<Tab>('delivery')
+  // Links like /settings?tab=steps open a section directly.
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('tab')
+    if (t && TABS.some(x => x.id === t)) Promise.resolve().then(() => setTab(t as Tab))
+  }, [])
   const [productUsage, setProductUsage] = useState<Record<string, number>>({})
   const [customerUsage, setCustomerUsage] = useState<Record<string, number>>({})
 
@@ -50,15 +57,15 @@ export default function SettingsPage() {
     return (
       <div style={{ maxWidth: 480, margin: '80px auto', textAlign: 'center' }}>
         <Lock size={40} style={{ color: 'var(--text-muted)' }} />
-        <h1 style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', margin: '16px 0 6px' }}>Settings are for owners and admins</h1>
+        <h1 style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', margin: '16px 0 6px' }}>Customisation is for owners and admins</h1>
         <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: 0 }}>Ask the business owner if something here needs changing.</p>
       </div>
     )
   }
 
   return (
-    <div style={{ maxWidth: 1000 }}>
-      <PageHeader icon={Settings} title="Settings" subtitle="Customise the lists and details MedFlow uses across your business." />
+    <div style={{ maxWidth: 1100 }}>
+      <PageHeader icon={SlidersHorizontal} title="Customisation" subtitle="Delivery partners, order steps, categories and the other lists MedFlow uses across your business." />
 
       {!loading && !settingsReady && (
         <div role="alert" style={{ display: 'flex', gap: '12px', marginTop: '20px', padding: '14px 16px', borderRadius: '10px', background: 'var(--warning-bg, #FEF3C7)', border: '1px solid var(--warning)', color: 'var(--text-primary)' }}>
@@ -71,14 +78,14 @@ export default function SettingsPage() {
         </div>
       )}
 
-      <div role="tablist" aria-label="Settings sections" style={{ display: 'flex', gap: '8px', marginTop: '24px', flexWrap: 'wrap', borderBottom: '1px solid var(--border-color)' }}>
+      <div role="tablist" aria-label="Customisation sections" style={{ display: 'flex', gap: '8px', marginTop: '24px', overflowX: 'auto', borderBottom: '1px solid var(--border-color)' }}>
         {TABS.map(t => {
           const active = tab === t.id
           const Icon = t.icon
           return (
             <button key={t.id} type="button" role="tab" aria-selected={active} onClick={() => setTab(t.id)}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', marginBottom: '-1px', background: 'none', border: 'none', borderBottom: `2px solid ${active ? 'var(--teal-500)' : 'transparent'}`, color: active ? 'var(--teal-500)' : 'var(--text-secondary)', fontSize: '14px', fontWeight: active ? 600 : 500, cursor: 'pointer' }}>
-              <Icon size={16} /> {t.label}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', marginBottom: '-1px', background: 'none', border: 'none', borderBottom: `2px solid ${active ? 'var(--teal-500)' : 'transparent'}`, color: active ? 'var(--teal-500)' : 'var(--text-secondary)', fontSize: '14px', fontWeight: active ? 600 : 500, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              <Icon size={16} aria-hidden="true" /> {t.label}
             </button>
           )
         })}
@@ -86,6 +93,7 @@ export default function SettingsPage() {
 
       <div style={{ marginTop: '20px' }}>
         {tab === 'delivery' && <DeliveryPartnersEditor />}
+        {tab === 'steps' && <OrderStepsEditor />}
         {tab === 'categories' && (
           settingsReady ? (
             <LookupListEditor

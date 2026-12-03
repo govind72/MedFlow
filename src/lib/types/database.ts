@@ -223,6 +223,12 @@ export interface OrderManagement {
   logistics_company_name: string | null
   courier_details: string | null
   is_completable: boolean
+  /** Added in the app from the orders table (not part of the view). */
+  logistics_company_id?: string | null
+  logistics_service_id?: string | null
+  logistics_service_name?: string | null
+  /** Done/not done for each custom order step, keyed by step id. */
+  step_progress?: Record<string, boolean>
 }
 
 export interface OrdersSummaryCounts {
@@ -264,4 +270,28 @@ export type BusinessContext = {
   userId: string
   userRole: 'owner' | 'admin' | 'staff'
   fullName: string
+}
+
+export interface LogisticsService {
+  id: string
+  business_id: string
+  logistics_company_id: string
+  name: string
+  is_active: boolean
+  sort_order: number
+}
+
+export type BuiltinStep = 'order_form' | 'delivery' | 'signed_bill' | 'payment'
+
+export interface OrderStep {
+  id: string
+  business_id: string
+  code: string
+  name: string
+  description: string | null
+  /** Set for the four steps that use columns on orders; null for steps a business adds. */
+  builtin: BuiltinStep | null
+  color: string
+  sort_order: number
+  is_active: boolean
 }

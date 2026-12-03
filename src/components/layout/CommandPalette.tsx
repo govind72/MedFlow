@@ -74,7 +74,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const pages = [...PAGES, ...(isAdmin ? [{ id: 'p-settings', group: 'Pages' as const, label: 'Settings', icon: Settings, href: '/settings', keywords: 'delivery partners categories customer types business profile' }] : [])]
+    const pages = [...PAGES, ...(isAdmin ? [{ id: 'p-settings', group: 'Pages' as const, label: 'Customisation', icon: Settings, href: '/settings', keywords: 'settings delivery partners services order steps categories customer types business profile' }] : [])]
     const customerItems: Item[] = (customers ?? []).map(c => ({
       id: `c-${c.id}`,
       group: 'Customers',

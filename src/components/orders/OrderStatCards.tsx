@@ -1,7 +1,11 @@
-import { ShoppingCart, Truck, FileText, FileCheck, CreditCard } from 'lucide-react'
+import { ShoppingCart, Truck, FileText, FileCheck, CreditCard, ListChecks } from 'lucide-react'
+import type { BuiltinStep, OrderStep } from '@/lib/types/database'
+import { stepKey } from '@/lib/orderSteps'
 import type { PendingBreakdown, PendingFilter } from '@/hooks/useOrders'
 
 interface OrderStatCardsProps {
+  /** Switched-on order steps, in order. */
+  steps: OrderStep[]
   breakdown: PendingBreakdown
   loading: boolean
   activeFilter: PendingFilter
@@ -82,15 +86,21 @@ function FilterCard({ id, label, hint, value, loading, color, icon, active, onCl
   )
 }
 
-const CARDS: { filter: PendingFilter; label: string; hint: string; color: string; icon: React.ReactNode }[] = [
-  { filter: 'all', label: 'All Pending', hint: 'Show every pending order', color: 'var(--navy-700)', icon: <ShoppingCart size={22} /> },
-  { filter: 'order_form', label: 'Order Form', hint: 'Pending orders still waiting for the order form', color: '#3B82F6', icon: <FileText size={22} /> },
-  { filter: 'delivery', label: 'Delivery', hint: 'Pending orders not delivered yet', color: 'var(--warning)', icon: <Truck size={22} /> },
-  { filter: 'signed_bill', label: 'Signed Bill', hint: 'Pending orders still waiting for the signed bill', color: '#8B5CF6', icon: <FileCheck size={22} /> },
-  { filter: 'payment', label: 'Payment', hint: 'Pending orders whose bill is not cleared yet', color: 'var(--danger)', icon: <CreditCard size={22} /> },
-]
+const STEP_ICONS: Record<BuiltinStep, typeof FileText> = {
+  order_form: FileText,
+  delivery: Truck,
+  signed_bill: FileCheck,
+  payment: CreditCard,
+}
 
-export function OrderStatCards({ breakdown, loading, activeFilter, onSelect }: OrderStatCardsProps) {
+export function OrderStatCards({ steps, breakdown, loading, activeFilter, onSelect }: OrderStatCardsProps) {
+  const cards = [
+    { filter: 'all', label: 'All Pending', hint: 'Show every pending order', color: 'var(--navy-700)', icon: <ShoppingCart size={22} /> },
+    ...steps.map(st => {
+      const Icon = st.builtin ? STEP_ICONS[st.builtin] : ListChecks
+      return { filter: stepKey(st), label: st.name, hint: `Pending orders still waiting on: ${st.name}`, color: st.color, icon: <Icon size={22} /> }
+    }),
+  ]
   return (
     <div>
       <style>{`
@@ -103,13 +113,13 @@ export function OrderStatCards({ breakdown, loading, activeFilter, onSelect }: O
         Pending on
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
-        {CARDS.map(c => (
+        {cards.map(c => (
           <FilterCard
             key={c.filter}
             id={`pending-filter-${c.filter}`}
             label={c.label}
             hint={c.hint}
-            value={breakdown[c.filter]}
+            value={breakdown[c.filter] ?? 0}
             loading={loading}
             color={c.color}
             icon={c.icon}
