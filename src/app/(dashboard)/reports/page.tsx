@@ -55,12 +55,13 @@ export default function ReportsPage() {
       supabase.from('v_order_management')
         .select('order_date, total_amount, amount_received, payment_status, order_status, customer_id, customer_name, customer_city')
         .eq('business_id', businessId).gte('order_date', range.from).lte('order_date', range.to),
-      supabase.from('payments').select('payment_date, amount')
-        .eq('business_id', businessId).gte('payment_date', range.from).lte('payment_date', range.to),
+      // Collections = money actually received (receipts), not credit notes.
+      supabase.from('receipts').select('payment_date:receipt_date, amount')
+        .eq('business_id', businessId).eq('status', 'Active').gte('receipt_date', range.from).lte('receipt_date', range.to),
       supabase.from('orders').select('total_amount')
         .eq('business_id', businessId).gte('order_date', prev.from).lte('order_date', prev.to),
-      supabase.from('payments').select('amount')
-        .eq('business_id', businessId).gte('payment_date', prev.from).lte('payment_date', prev.to),
+      supabase.from('receipts').select('amount')
+        .eq('business_id', businessId).eq('status', 'Active').gte('receipt_date', prev.from).lte('receipt_date', prev.to),
       supabase.from('v_customer_financial_summary').select('customer_id, business_id, business_name, pending_amount, total_received, total_ordered, pending_orders, completed_orders')
         .eq('business_id', businessId).gt('pending_amount', 0).order('pending_amount', { ascending: false }).limit(8),
     ])

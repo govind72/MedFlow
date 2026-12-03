@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { ShoppingCart, Truck } from 'lucide-react'
+import { ShoppingCart, Truck, AlertTriangle } from 'lucide-react'
 import { FormPopup, Field, TextInput, SelectInput, FormSection, CheckCard } from '@/components/ui/form-popup'
 import { createClient } from '@/lib/supabase/client'
 import type { LogisticsCompany, LogisticsService } from '@/lib/types/database'
@@ -13,6 +13,7 @@ import { useBusinessContext } from '@/contexts/BusinessContext'
 import { CustomerTypeBadge } from '@/components/customers/CustomerTypeBadge'
 import type { CustomerType } from '@/lib/utils/format'
 import { useModalA11y } from '@/hooks/useModalA11y'
+import { type CustomerBalance, drCr, fetchCustomerBalance, money } from '@/lib/accounts'
 
 const CreateOrderFormSchema = z.object({
   customer_id: z.string().uuid('Select a customer'),
@@ -47,6 +48,18 @@ export function CreateOrderModal({ open, onClose, onSave, loading, initialCustom
   const [selectedCust, setSelectedCust] = useState<CustomerOption | null>(null)
   const { register, handleSubmit, control, watch, reset, setValue, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(CreateOrderFormSchema), defaultValues: EMPTY })
   const logisticsId = watch('logistics_company_id')
+  const amount = watch('total_amount')
+
+  // The picked customer's account, for credit limit and overdue warnings.
+  const [account, setAccount] = useState<CustomerBalance | null>(null)
+  useEffect(() => {
+    if (!selectedCust) { Promise.resolve().then(() => setAccount(null)); return }
+    let cancelled = false
+    fetchCustomerBalance(selectedCust.id).then(b => { if (!cancelled) setAccount(b) })
+    return () => { cancelled = true }
+  }, [selectedCust])
+  const after = (account?.balance ?? 0) + (Number.isFinite(amount) ? amount : 0)
+  const overLimit = account?.credit_limit != null && account.credit_limit > 0 && after > account.credit_limit
 
   useEffect(() => {
     if (!open) return
@@ -111,6 +124,17 @@ export function CreateOrderModal({ open, onClose, onSave, loading, initialCustom
                 </SelectInput>
               )} />
             </Field>
+            {account && (account.overdue > 0 || overLimit || account.balance !== 0) && (
+              <div role={account.overdue > 0 || overLimit ? 'alert' : undefined} className="flex gap-2.5 rounded-xl px-3.5 py-2.5 text-[13px]"
+                style={{ background: account.overdue > 0 || overLimit ? 'var(--warning-bg)' : 'var(--bg-subtle)', color: account.overdue > 0 || overLimit ? 'var(--warning-text)' : 'var(--text-secondary)', border: '1px solid var(--border-color)' }}>
+                {(account.overdue > 0 || overLimit) && <AlertTriangle size={16} aria-hidden="true" className="shrink-0 mt-0.5" />}
+                <span>
+                  Balance {drCr(account.balance)}
+                  {account.overdue > 0 && <>, <strong>{money(account.overdue)} overdue</strong></>}
+                  {account.credit_limit != null && account.credit_limit > 0 && <>. Credit limit {money(account.credit_limit)}{overLimit && <>; this order takes it to <strong>{money(after)}</strong></>}</>}.
+                </span>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Bill number">
                 <TextInput {...register('bill_number')} placeholder="e.g. BILL-990" />

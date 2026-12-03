@@ -10,6 +10,8 @@ import {
   ShoppingCart,
   BarChart3,
   SlidersHorizontal,
+  ReceiptIndianRupee,
+  AlarmClock,
   LogOut,
   UserCircle,
   ChevronUp,
@@ -33,6 +35,13 @@ const NAV_ITEMS = [
     items: [
       { href: '/orders', label: 'Orders', icon: ShoppingCart },
       { href: '/reports', label: 'Reports', icon: BarChart3 },
+    ],
+  },
+  {
+    section: 'Accounts',
+    items: [
+      { href: '/accounts', label: 'Receipts & Notes', icon: ReceiptIndianRupee },
+      { href: '/outstanding', label: 'Outstanding', icon: AlarmClock },
     ],
   },
   {

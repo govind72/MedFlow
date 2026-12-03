@@ -14,7 +14,7 @@ import { OrderStatCards } from '@/components/orders/OrderStatCards'
 import { OrdersTable } from '@/components/orders/OrdersTable'
 import { CreateOrderModal } from '@/components/orders/CreateOrderModal'
 import { EditOrderModal } from '@/components/orders/EditOrderModal'
-import { BillSettlementModal } from '@/components/orders/BillSettlementModal'
+import { RecordReceiptModal } from '@/components/accounts/RecordReceiptModal'
 import { DeleteOrderDialog } from '@/components/orders/DeleteOrderDialog'
 
 export default function OrdersPage() {
@@ -73,7 +73,6 @@ export default function OrdersPage() {
     updateOrderFlag,
     completeOrder,
     deleteOrder,
-    recordPayment,
     toggleStep,
     activeSteps,
   } = useOrders(activeTab, searchQuery, pendingFilter)
@@ -139,33 +138,6 @@ export default function OrdersPage() {
     setUpdatingOrderId(null)
   }
 
-  async function handleRecordPayment(type: 'Full' | 'Partial', amount: number) {
-    if (!selectedOrder) return
-    setSaving(true)
-    const paymentAmount = type === 'Full'
-      ? selectedOrder.total_amount - selectedOrder.amount_received
-      : amount
-    const { success, error } = await recordPayment({
-      order_id: selectedOrder.order_id,
-      business_id: businessId,
-      customer_id: selectedOrder.customer_id,
-      payment_type: type,
-      amount: paymentAmount,
-      recorded_by: userId,
-    })
-    if (success) {
-      toast.success(type === 'Full' ? '✅ Full payment recorded!' : '💰 Partial payment recorded')
-    } else {
-      toast.error(error ?? 'Failed to record payment')
-    }
-    setSaving(false)
-  }
-
-  function handlePaymentDone() {
-    setSettlementModalOpen(false)
-    setSelectedOrder(null)
-    fetchOrders()
-  }
 
   async function handleCompleteOrder(order: OrderManagement) {
     if (!order.is_completable) return
@@ -320,13 +292,12 @@ export default function OrdersPage() {
         order={selectedOrder}
         loading={saving}
       />
-      <BillSettlementModal
+      <RecordReceiptModal
         open={settlementModalOpen}
         onClose={() => { setSettlementModalOpen(false); setSelectedOrder(null) }}
-        order={selectedOrder}
-        onPaymentDone={handlePaymentDone}
-        loading={saving}
-        onConfirm={handleRecordPayment}
+        customerId={selectedOrder?.customer_id ?? null}
+        focusOrderId={selectedOrder?.order_id ?? null}
+        onSaved={fetchOrders}
       />
       <DeleteOrderDialog
         open={deleteDialogOpen}

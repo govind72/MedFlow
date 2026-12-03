@@ -137,6 +137,8 @@ export interface Order {
   courier_details: string | null
   total_amount: number
   amount_received: number
+  /** Cleared by credit notes (accounts migration). */
+  amount_credited?: number
   payment_status: 'Unpaid' | 'Partially Paid' | 'Paid'
   order_form_received: boolean
   signed_bill_received: boolean
@@ -164,9 +166,13 @@ export interface OrderItem {
   created_at: string
 }
 
+/** One settlement: part of a bill (or debit note) cleared by a receipt or a credit note. */
 export interface Payment {
   id: string
-  order_id: string
+  order_id: string | null
+  debit_note_id?: string | null
+  receipt_id?: string | null
+  credit_note_id?: string | null
   business_id: string
   customer_id: string
   payment_type: 'Full' | 'Partial'

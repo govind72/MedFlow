@@ -18,7 +18,7 @@ import { StuckPipeline } from '@/components/dashboard/StuckPipeline'
 import { AgeingCard, CollectionTargetCard, TopDuesCard } from '@/components/dashboard/MoneyCards'
 import { RecordPaymentPicker } from '@/components/dashboard/RecordPaymentPicker'
 import { CreateOrderModal, type CreateOrderFormData } from '@/components/orders/CreateOrderModal'
-import { BillSettlementModal } from '@/components/orders/BillSettlementModal'
+import { RecordReceiptModal } from '@/components/accounts/RecordReceiptModal'
 import { AddEditCustomerModal, type CustomerFormData } from '@/components/customers/AddEditCustomerModal'
 import { AddEditProductModal, productPayload, type ProductFormData } from '@/components/products/AddEditProductModal'
 
@@ -54,7 +54,7 @@ export default function DashboardPage() {
   const [saving, setSaving] = useState(false)
 
   // Orders (pending list, create, payments) come from the same hook as the Orders page.
-  const { pendingOrders, loading: ordersLoading, fetchOrders, createOrder, recordPayment } = useOrders('Pending', '')
+  const { pendingOrders, loading: ordersLoading, fetchOrders, createOrder } = useOrders('Pending', '')
   const { addCustomer } = useCustomers('ALL', '', '', '', { autoLoad: false })
   const { addProduct } = useProducts('ALL', '', { autoLoad: false })
 
@@ -68,7 +68,7 @@ export default function DashboardPage() {
     const monthStartIso = `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, '0')}-01`
     const [summaryRes, paymentsRes] = await Promise.all([
       supabase.from('v_dashboard_summary').select('*').eq('business_id', businessId).maybeSingle(),
-      supabase.from('payments').select('amount').eq('business_id', businessId).gte('payment_date', monthStartIso),
+      supabase.from('receipts').select('amount').eq('business_id', businessId).eq('status', 'Active').gte('receipt_date', monthStartIso),
     ])
     if (summaryRes.error) {
       setError(summaryRes.error.message)
@@ -90,7 +90,7 @@ export default function DashboardPage() {
     const channel = supabase
       .channel('dashboard-summary')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `business_id=eq.${businessId}` }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'payments', filter: `business_id=eq.${businessId}` }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'receipts', filter: `business_id=eq.${businessId}` }, refresh)
       .subscribe()
     return () => { clearTimeout(timer); supabase.removeChannel(channel) }
   }, [fetchSummary, businessId])
@@ -134,22 +134,6 @@ export default function DashboardPage() {
     setSaving(false)
   }
 
-  async function handleRecordPayment(type: 'Full' | 'Partial', amount: number) {
-    if (!settleOrder) return
-    setSaving(true)
-    const paymentAmount = type === 'Full' ? settleOrder.total_amount - settleOrder.amount_received : amount
-    const { success, error: err } = await recordPayment({
-      order_id: settleOrder.order_id,
-      business_id: businessId,
-      customer_id: settleOrder.customer_id,
-      payment_type: type,
-      amount: paymentAmount,
-      recorded_by: userId,
-    })
-    if (success) toast.success(type === 'Full' ? 'Full payment recorded' : 'Partial payment recorded')
-    else toast.error(err ?? 'Failed to record payment')
-    setSaving(false)
-  }
 
   // ── KPIs ─────────────────────────────────────────────────────────────────
   const loading = summaryLoading
@@ -238,13 +222,12 @@ export default function DashboardPage() {
         orders={pendingOrders}
         onPick={order => { setPopup(null); setSettleOrder(order) }}
       />
-      <BillSettlementModal
+      <RecordReceiptModal
         open={!!settleOrder}
         onClose={() => setSettleOrder(null)}
-        order={settleOrder ? (pendingOrders.find(o => o.order_id === settleOrder.order_id) ?? settleOrder) : null}
-        onPaymentDone={() => { setSettleOrder(null); fetchOrders(); fetchSummary() }}
-        loading={saving}
-        onConfirm={handleRecordPayment}
+        customerId={settleOrder?.customer_id ?? null}
+        focusOrderId={settleOrder?.order_id ?? null}
+        onSaved={() => { fetchOrders(); fetchSummary() }}
       />
     </div>
   )

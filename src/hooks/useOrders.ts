@@ -36,15 +36,6 @@ export interface UpdateOrderInput {
   delivered?: boolean
 }
 
-export interface RecordPaymentInput {
-  order_id: string
-  business_id: string
-  customer_id: string
-  payment_type: 'Full' | 'Partial'
-  amount: number
-  recorded_by: string
-}
-
 type OrderFlag = 'order_form_received' | 'signed_bill_received' | 'delivered'
 
 export type OrdersTab = 'All' | 'Pending' | 'Completed'
@@ -305,63 +296,6 @@ export function useOrders(
     return { success: true }
   }, [fetchCounts])
 
-  const recordPayment = useCallback(async (data: RecordPaymentInput): Promise<OperationResult> => {
-    const supabase = createClient()
-
-    // Insert the payment record
-    const { error: payErr } = await supabase
-      .from('payments')
-      .insert({
-        order_id: data.order_id,
-        business_id: data.business_id,
-        customer_id: data.customer_id,
-        payment_type: data.payment_type,
-        amount: data.amount,
-        payment_date: new Date().toISOString().split('T')[0],
-        recorded_by: data.recorded_by,
-      })
-      .select()
-      .single()
-    if (payErr) return { success: false, error: payErr.message }
-
-    // Sum all payments for this order and read its total, both at once
-    const [{ data: sumData }, { data: orderRow }] = await Promise.all([
-      supabase.from('payments').select('amount').eq('order_id', data.order_id),
-      supabase.from('orders').select('total_amount, amount_received').eq('id', data.order_id).single(),
-    ])
-    const totalReceived = (sumData ?? []).reduce((acc, p) => acc + (p.amount as number), 0)
-
-    if (orderRow) {
-      const total = (orderRow as { total_amount: number; amount_received: number }).total_amount
-      const newPaymentStatus: 'Unpaid' | 'Partially Paid' | 'Paid' =
-        totalReceived >= total ? 'Paid' : totalReceived > 0 ? 'Partially Paid' : 'Unpaid'
-
-      // The DB trigger may not be setting bill_cleared — do it explicitly here
-      const patch: Record<string, unknown> = {
-        amount_received: totalReceived,
-        payment_status: newPaymentStatus,
-      }
-      if (totalReceived >= total) {
-        patch.bill_cleared = true
-      }
-
-      await supabase.from('orders').update(patch).eq('id', data.order_id)
-    }
-
-    // Refetch the row (computed fields) and the counts together
-    const [{ data: fresh }] = await Promise.all([
-      supabase.from('v_order_management').select('*').eq('order_id', data.order_id).single(),
-      fetchCounts(),
-    ])
-
-    if (fresh) {
-      setOrders(prev =>
-        prev.map(o => o.order_id === data.order_id ? { ...o, ...(fresh as OrderManagement) } : o)
-      )
-    }
-    return { success: true }
-  }, [fetchCounts])
-
   /** Tick or untick a custom order step. */
   const toggleStep = useCallback(async (orderId: string, stepId: string, done: boolean): Promise<OperationResult> => {
     const setDone = (value: boolean) => setOrders(prev => prev.map(o => o.order_id === orderId
@@ -431,7 +365,6 @@ export function useOrders(
     updateOrderFlag,
     completeOrder,
     deleteOrder,
-    recordPayment,
     toggleStep,
     activeSteps,
   }

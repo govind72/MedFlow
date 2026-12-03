@@ -3,47 +3,60 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ShoppingBag, Tag, CreditCard } from 'lucide-react'
+import { ArrowLeft, ShoppingBag, Tag, BookOpen, ListChecks, ReceiptIndianRupee, Wallet, FileMinus2, FilePlus2, ArrowRightLeft, Scale } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
-import type { Customer, CustomerFinancialSummary } from '@/lib/types/database'
+import type { Customer } from '@/lib/types/database'
 import { AddEditCustomerModal, customerPayload, type CustomerFormData } from '@/components/customers/AddEditCustomerModal'
 import { DeleteCustomerDialog } from '@/components/customers/DeleteCustomerDialog'
 import { CustomerHeader } from '@/components/customers/detail/CustomerHeader'
-import { CustomerMoneyRow } from '@/components/customers/detail/CustomerMoneyRow'
+import { AccountsMoneyRow } from '@/components/accounts/AccountsMoneyRow'
 import { CustomerDetailsCard } from '@/components/customers/detail/CustomerDetailsCard'
 import { OrderHistoryTab } from '@/components/customers/detail/OrderHistoryTab'
-import { PaymentHistoryTab } from '@/components/customers/detail/PaymentHistoryTab'
+import { LedgerTab } from '@/components/accounts/LedgerTab'
+import { BillsDueTab } from '@/components/accounts/BillsDueTab'
+import { ReceiptsNotesTab } from '@/components/accounts/ReceiptsNotesTab'
+import { RecordReceiptModal } from '@/components/accounts/RecordReceiptModal'
+import { NoteModal } from '@/components/accounts/NoteModal'
+import { CreditTermsModal } from '@/components/accounts/CreditTermsModal'
+import { type CustomerBalance, fetchCustomerBalance } from '@/lib/accounts'
 import { MedicinePricesTab } from '@/components/customers/detail/MedicinePricesTab'
 
-type TabKey = 'orders' | 'payments' | 'prices'
+type TabKey = 'ledger' | 'due' | 'orders' | 'vouchers' | 'prices'
 const TABS: { key: TabKey; label: string; Icon: typeof ShoppingBag }[] = [
+  { key: 'ledger', label: 'Ledger', Icon: BookOpen },
+  { key: 'due', label: 'Bills Due', Icon: ListChecks },
   { key: 'orders', label: 'Orders', Icon: ShoppingBag },
-  { key: 'payments', label: 'Payments', Icon: CreditCard },
+  { key: 'vouchers', label: 'Receipts & Notes', Icon: ReceiptIndianRupee },
   { key: 'prices', label: 'Special Prices', Icon: Tag },
 ]
 
 export default function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = React.use(params)
   const router = useRouter()
-  const { businessId } = useBusinessContext()
+  const { businessId, userRole } = useBusinessContext()
+  const isAdmin = userRole === 'owner' || userRole === 'admin'
 
   const [customer, setCustomer] = useState<Customer | null>(null)
-  const [financial, setFinancial] = useState<CustomerFinancialSummary | null>(null)
+  const [balance, setBalance] = useState<CustomerBalance | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [receipt, setReceipt] = useState<{ mode: 'receipt' | 'adjust'; orderId?: string } | null>(null)
+  const [note, setNote] = useState<'credit' | 'debit' | null>(null)
+  const [termsOpen, setTermsOpen] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<TabKey>('orders')
+  const [tab, setTab] = useState<TabKey>('ledger')
   const [counts, setCounts] = useState<Partial<Record<TabKey, number>>>({})
   const [editOpen, setEditOpen] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  const tabRefs = useRef<Record<TabKey, HTMLButtonElement | null>>({ orders: null, payments: null, prices: null })
+  const tabRefs = useRef<Record<TabKey, HTMLButtonElement | null>>({ ledger: null, due: null, orders: null, vouchers: null, prices: null })
 
   const load = useCallback(async () => {
     const supabase = createClient()
-    const [custRes, finRes] = await Promise.all([
+    const [custRes, bal] = await Promise.all([
       supabase.from('customers').select('*').eq('id', id).single(),
-      supabase.from('v_customer_financial_summary').select('*').eq('customer_id', id).maybeSingle(),
+      fetchCustomerBalance(id),
     ])
     if (custRes.error || !custRes.data) {
       toast.error('Customer not found.')
@@ -51,7 +64,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
       return
     }
     setCustomer(custRes.data as Customer)
-    setFinancial(!finRes.error && finRes.data ? (finRes.data as CustomerFinancialSummary) : null)
+    setBalance(bal)
     setLoading(false)
   }, [id, router])
 
@@ -59,7 +72,11 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
 
   // Tabs report their own counts once loaded.
   const setOrdersCount = useCallback((n: number) => setCounts((c) => ({ ...c, orders: n })), [])
-  const setPaymentsCount = useCallback((n: number) => setCounts((c) => ({ ...c, payments: n })), [])
+  const setDueCount = useCallback((n: number) => setCounts((c) => ({ ...c, due: n })), [])
+  const setVouchersCount = useCallback((n: number) => setCounts((c) => ({ ...c, vouchers: n })), [])
+  const setLedgerCount = useCallback((n: number) => setCounts((c) => ({ ...c, ledger: n })), [])
+  // After a receipt or note: reload the numbers and every money tab.
+  const afterMoney = useCallback(() => { setRefreshKey(k => k + 1); load() }, [load])
   const setPricesCount = useCallback((n: number) => setCounts((c) => ({ ...c, prices: n })), [])
 
   async function handleUpdate(data: CustomerFormData) {
@@ -122,7 +139,30 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
       <CustomerHeader customer={customer} onEdit={() => setEditOpen(true)} onToggleStatus={() => setStatusOpen(true)} />
 
       <div className="mt-4">
-        <CustomerMoneyRow summary={financial} loading={false} />
+        <AccountsMoneyRow b={balance} loading={false} />
+      </div>
+
+      {/* Money actions */}
+      <div className="mt-4 flex flex-wrap items-center gap-2" role="toolbar" aria-label="Accounts">
+        <button type="button" className="btn-primary" onClick={() => setReceipt({ mode: 'receipt' })}>
+          <Wallet size={16} aria-hidden="true" />Record Receipt
+        </button>
+        <button type="button" className="btn-outline" onClick={() => setNote('credit')}>
+          <FileMinus2 size={16} aria-hidden="true" />Credit Note
+        </button>
+        <button type="button" className="btn-outline" onClick={() => setNote('debit')}>
+          <FilePlus2 size={16} aria-hidden="true" />Debit Note
+        </button>
+        {balance && balance.unused_credit > 0 && balance.outstanding > 0 && (
+          <button type="button" className="btn-outline" onClick={() => setReceipt({ mode: 'adjust' })}>
+            <ArrowRightLeft size={16} aria-hidden="true" />Adjust Advance
+          </button>
+        )}
+        {isAdmin && (
+          <button type="button" className="btn-outline sm:ml-auto" onClick={() => setTermsOpen(true)}>
+            <Scale size={16} aria-hidden="true" />Credit Terms
+          </button>
+        )}
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
@@ -160,8 +200,10 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
             })}
           </div>
           <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="pb-1">
+            {tab === 'ledger' && <LedgerTab customerId={customer.id} customerName={customer.business_name} mobile={customer.mobile} refreshKey={refreshKey} onCount={setLedgerCount} />}
+            {tab === 'due' && <BillsDueTab customerId={customer.id} customerName={customer.business_name} mobile={customer.mobile} refreshKey={refreshKey} onCount={setDueCount} onReceive={(orderId) => setReceipt({ mode: 'receipt', orderId })} />}
             {tab === 'orders' && <OrderHistoryTab customerId={customer.id} onCount={setOrdersCount} />}
-            {tab === 'payments' && <PaymentHistoryTab customerId={customer.id} onCount={setPaymentsCount} />}
+            {tab === 'vouchers' && <ReceiptsNotesTab customerId={customer.id} refreshKey={refreshKey} onCount={setVouchersCount} onChanged={afterMoney} />}
             {tab === 'prices' && <MedicinePricesTab customerId={customer.id} businessId={businessId} customerName={customer.business_name} onCount={setPricesCount} />}
           </div>
         </section>
@@ -169,6 +211,9 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
         <CustomerDetailsCard customer={customer} />
       </div>
 
+      <RecordReceiptModal open={!!receipt} onClose={() => setReceipt(null)} customerId={customer.id} focusOrderId={receipt?.orderId} mode={receipt?.mode} onSaved={afterMoney} />
+      <NoteModal open={!!note} onClose={() => setNote(null)} type={note ?? 'credit'} customerId={customer.id} onSaved={afterMoney} />
+      {isAdmin && <CreditTermsModal open={termsOpen} onClose={() => setTermsOpen(false)} customerId={customer.id} customerName={customer.business_name} balance={balance} onSaved={afterMoney} />}
       <AddEditCustomerModal open={editOpen} onClose={() => setEditOpen(false)} onSave={handleUpdate} customer={customer} loading={saving} />
       <DeleteCustomerDialog
         open={statusOpen}

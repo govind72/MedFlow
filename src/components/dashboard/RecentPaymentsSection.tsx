@@ -1,15 +1,15 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { CreditCard, CheckCircle2, Clock, RefreshCw } from 'lucide-react'
+import Link from 'next/link'
+import { CreditCard, RefreshCw } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import type { Payment } from '@/lib/types/database'
-import { formatCurrency, formatDate } from '@/lib/utils/format'
+import { formatCurrency } from '@/lib/utils/format'
 import { useBusinessContext } from '@/contexts/BusinessContext'
+import { type Receipt, todayIso } from '@/lib/accounts'
 
-interface RecentPayment extends Payment {
+interface RecentPayment extends Receipt {
   customer_name?: string
-  bill_number?: string | null
 }
 
 function ShimmerRow() {
@@ -34,24 +34,19 @@ export function RecentPaymentsSection({ embedded = false }: { embedded?: boolean
   const fetchTodayPayments = useCallback(async () => {
     setLoading(true)
     const supabase = createClient()
-    const today = new Date().toISOString().split('T')[0]
-
     const { data } = await supabase
-      .from('payments')
-      .select(`
-        *,
-        orders!inner(bill_number),
-        customers!inner(business_name)
-      `)
+      .from('receipts')
+      .select('*, customers(business_name)')
       .eq('business_id', businessId)
-      .eq('payment_date', today)
+      .eq('status', 'Active')
+      .eq('receipt_date', todayIso())
       .order('created_at', { ascending: false })
 
     if (data) {
-      const enriched = data.map((p) => ({
-        ...(p as Payment),
-        bill_number: (p as unknown as { orders?: { bill_number?: string } }).orders?.bill_number ?? null,
-        customer_name: (p as unknown as { customers?: { business_name?: string } }).customers?.business_name ?? undefined,
+      const enriched = data.map((r) => ({
+        ...(r as Receipt),
+        amount: Number((r as Receipt).amount),
+        customer_name: (r as unknown as { customers?: { business_name?: string } }).customers?.business_name ?? undefined,
       }))
       setPayments(enriched)
       setTodayTotal(enriched.reduce((sum, p) => sum + p.amount, 0))
@@ -68,7 +63,7 @@ export function RecentPaymentsSection({ embedded = false }: { embedded?: boolean
     const supabase = createClient()
     const channel = supabase
       .channel('dashboard-payments')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'payments', filter: `business_id=eq.${businessId}` }, () => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'receipts', filter: `business_id=eq.${businessId}` }, () => {
         Promise.resolve().then(() => {
           fetchTodayPayments()
         })
@@ -131,7 +126,7 @@ export function RecentPaymentsSection({ embedded = false }: { embedded?: boolean
           <>
             {/* Table header */}
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.2fr 100px 110px', gap: '8px', padding: '10px 20px', background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-color)' }}>
-              {['Customer / Bill', 'Time', 'Type', 'Amount'].map(h => (
+              {['Customer / Receipt', 'Time', 'Mode', 'Amount'].map(h => (
                 <p key={h} style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>{h}</p>
               ))}
             </div>
@@ -151,30 +146,17 @@ export function RecentPaymentsSection({ embedded = false }: { embedded?: boolean
                       {p.customer_name ?? '—'}
                     </p>
                     <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
-                      Bill: {p.bill_number ?? 'N/A'} &nbsp;·&nbsp; {formatDate(p.payment_date)}
+                      <Link href={`/print/receipt/${p.id}`} target="_blank" className="product-link font-mono">{p.receipt_no}</Link>
                     </p>
                   </div>
 
                   {/* Time */}
                   <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>{timeStr}</p>
 
-                  {/* Type badge */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    {p.payment_type === 'Full'
-                      ? <CheckCircle2 size={13} style={{ color: 'var(--success)', flexShrink: 0 }} />
-                      : <Clock size={13} style={{ color: 'var(--warning)', flexShrink: 0 }} />
-                    }
-                    <span style={{
-                      padding: '2px 8px',
-                      borderRadius: '9999px',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      background: p.payment_type === 'Full' ? 'var(--success-bg)' : 'var(--warning-bg)',
-                      color: p.payment_type === 'Full' ? 'var(--success-text)' : 'var(--warning-text)',
-                    }}>
-                      {p.payment_type}
-                    </span>
-                  </div>
+                  {/* Mode */}
+                  <span style={{ justifySelf: 'start', padding: '2px 8px', borderRadius: '9999px', fontSize: '11px', fontWeight: 600, background: 'var(--success-bg)', color: 'var(--success-text)' }}>
+                    {p.mode ?? '—'}
+                  </span>
 
                   {/* Amount */}
                   <p style={{ fontSize: '15px', fontWeight: 700, color: 'var(--success)', margin: 0 }}>

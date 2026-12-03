@@ -45,7 +45,7 @@ export function EditOrderModal({ open, onClose, onSave, order, loading }: EditOr
   const [services, setServices] = useState<LogisticsService[]>([])
   const { businessId } = useBusinessContext()
   const { activeOrderSteps } = useLookups()
-  const { register, handleSubmit, control, watch, reset, setValue, formState: { errors } } = useForm<EditOrderFormData>({
+  const { register, handleSubmit, control, watch, reset, setValue, setError, formState: { errors } } = useForm<EditOrderFormData>({
     resolver: zodResolver(EditOrderFormSchema),
     defaultValues: EMPTY,
   })
@@ -101,7 +101,15 @@ export function EditOrderModal({ open, onClose, onSave, order, loading }: EditOr
       loading={loading}
       footerNote="Payment is updated from the settlement screen"
     >
-      <form id="edit-order-form" noValidate onSubmit={handleSubmit(data => onSave(data as unknown as EditOrderFormData))}
+      <form id="edit-order-form" noValidate onSubmit={handleSubmit(data => {
+        // Receipts and credit notes already cleared part of this bill; the total can't go below that.
+        const settled = order ? Math.round((order.total_amount - order.balance_due) * 100) / 100 : 0
+        if (data.total_amount < settled) {
+          setError('total_amount', { message: `₹${settled.toLocaleString('en-IN')} is already received or credited on this bill. Enter at least that, or cancel the receipt first.` })
+          return
+        }
+        return onSave(data as unknown as EditOrderFormData)
+      })}
         className="grid gap-x-8 gap-y-5 md:grid-cols-2">
         <FormSection title="Bill">
           <div className="grid gap-3.5">

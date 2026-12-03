@@ -20,6 +20,7 @@ export function ConfirmDialog({
   icon,
   tone = 'danger',
   loading = false,
+  cancelLabel = 'Cancel',
 }: {
   open: boolean
   onClose: () => void
@@ -31,6 +32,8 @@ export function ConfirmDialog({
   icon?: ReactNode
   tone?: 'danger' | 'primary'
   loading?: boolean
+  /** Text of the button that closes without doing anything. */
+  cancelLabel?: string
 }) {
   const safeClose = () => { if (!loading) onClose() }
   useModalA11y(open, safeClose)
@@ -50,7 +53,7 @@ export function ConfirmDialog({
   // Keep Tab inside the dialog.
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key !== 'Tab' || !panelRef.current) return
-    const items = panelRef.current.querySelectorAll<HTMLElement>('button:not([disabled])')
+    const items = panelRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])')
     if (items.length === 0) return
     const first = items[0]
     const last = items[items.length - 1]
@@ -85,7 +88,7 @@ export function ConfirmDialog({
           </div>
         </div>
         <div className="mt-6 flex items-center justify-between gap-3">
-          <button ref={cancelRef} type="button" onClick={safeClose} disabled={loading} className="btn-outline">Cancel</button>
+          <button ref={cancelRef} type="button" onClick={safeClose} disabled={loading} className="btn-outline">{cancelLabel}</button>
           <button
             type="button"
             onClick={() => onConfirm()}
