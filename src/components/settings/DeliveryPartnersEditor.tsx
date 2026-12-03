@@ -139,10 +139,10 @@ export function DeliveryPartnersEditor() {
     }
   }
 
-  async function run(id: string, fn: () => Promise<{ error: { message: string } | null }>, success?: string) {
+  async function run(id: string, fn: () => Promise<{ error: { message: string; code?: string } | null }>, success?: string) {
     setBusyId(id)
     const { error } = await fn()
-    if (error) toast.error(error.message)
+    if (error) toast.error(error.code === '23505' ? 'A delivery partner with this name already exists' : error.message)
     else { if (success) toast.success(success); await load() }
     setBusyId(null)
     return !error

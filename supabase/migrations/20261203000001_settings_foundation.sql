@@ -51,6 +51,13 @@ ALTER TABLE public.logistics_companies
 CREATE INDEX IF NOT EXISTS logistics_companies_business_idx
   ON public.logistics_companies (business_id);
 
+-- The old table had one shared list, so name was unique across everyone.
+-- Per business, the same partner (e.g. DTDC) must exist once per business.
+ALTER TABLE public.logistics_companies DROP CONSTRAINT IF EXISTS logistics_companies_name_key;
+DROP INDEX IF EXISTS public.logistics_companies_name_key;
+CREATE UNIQUE INDEX IF NOT EXISTS logistics_companies_business_name_key
+  ON public.logistics_companies (business_id, lower(name));
+
 -- Give every business its own copy of the old shared list (only once).
 INSERT INTO public.logistics_companies (business_id, name, is_active, sort_order)
 SELECT b.id, g.name, g.is_active, 0
