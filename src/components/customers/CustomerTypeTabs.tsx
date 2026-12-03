@@ -1,19 +1,8 @@
 'use client'
 
-import {
-  Pill, Building2, Stethoscope, Heart, Warehouse, Shield,
-  Users,
-} from 'lucide-react'
+import { Users } from 'lucide-react'
 import { useLookups } from '@/contexts/LookupsContext'
-
-const TYPE_ICONS: Record<string, typeof Users> = {
-  Pharmacy: Pill,
-  Hospital: Building2,
-  Clinic: Stethoscope,
-  Rehab: Heart,
-  Wholesaler: Warehouse,
-  'De-Addiction': Shield,
-}
+import { customerTypeIcon } from './customerTypeIcons'
 
 interface CustomerTypeTabsProps {
   activeType: string
@@ -22,136 +11,63 @@ interface CustomerTypeTabsProps {
   loading: boolean
 }
 
-function SkeletonTab() {
-  return (
-    <div
-      className="rounded-xl shrink-0"
-      style={{
-        width: 90,
-        height: 68,
-        background: 'var(--bg-subtle)',
-        animation: 'ctab-shimmer 1.5s ease-in-out infinite',
-      }}
-    />
-  )
-}
-
-export function CustomerTypeTabs({
-  activeType,
-  onTypeChange,
-  counts,
-  loading,
-}: CustomerTypeTabsProps) {
+/** Customer-type count cards that double as the filter for the list (same look as Products and Orders). */
+export function CustomerTypeTabs({ activeType, onTypeChange, counts, loading }: CustomerTypeTabsProps) {
   const { activeCustomerTypes, getCustomerType } = useLookups()
-  const allTypes = [
+  // Active types, plus any switched-off type that still has customers.
+  const visible = [
     ...activeCustomerTypes.map((t) => t.code),
     ...Object.keys(counts).filter(
       (code) => code !== 'all' && counts[code] > 0 && !activeCustomerTypes.some((t) => t.code === code)
     ),
   ]
+  const cards = [
+    { key: 'ALL', label: 'All customers', hint: 'Show every customer', color: 'var(--navy-700)', count: counts.all ?? 0, Icon: Users, all: true },
+    ...visible.map((code) => {
+      const t = getCustomerType(code)
+      return { key: code, label: t.label, hint: t.subtitle ? `${t.label}: ${t.subtitle}` : t.label, color: t.dot, count: counts[code] ?? 0, Icon: customerTypeIcon(code), all: false }
+    }),
+  ]
+
   return (
-    <div>
-      <style>{`
-        @keyframes ctab-shimmer {
-          0%, 100% { opacity: 0.45; }
-          50%       { opacity: 0.9;  }
-        }
-      `}</style>
-
-      <div
-        className="flex gap-3 overflow-x-auto pb-1"
-        style={{ scrollbarWidth: 'none' }}
-      >
-        {loading ? (
-          <>
-            {Array.from({ length: 7 }).map((_, i) => (
-              <SkeletonTab key={i} />
-            ))}
-          </>
-        ) : (
-          <>
-            {/* ALL tab */}
-            <button
-              type="button"
-              onClick={() => onTypeChange('ALL')}
-              className="flex flex-col items-center rounded-xl transition-all duration-150 shrink-0"
-              style={{
-                padding: '14px 20px',
-                minWidth: 'fit-content',
-                border: `1.5px solid ${activeType === 'ALL' ? 'var(--navy-900)' : 'var(--border)'}`,
-                background: activeType === 'ALL' ? 'var(--navy-900)' : 'var(--bg-card)',
-                cursor: 'pointer',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '22px',
-                  fontWeight: 700,
-                  color: activeType === 'ALL' ? '#ffffff' : 'var(--text-primary)',
-                  lineHeight: 1,
-                }}
-              >
-                {counts.all ?? 0}
+    <div role="group" aria-label="Filter by customer type" className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+      {cards.map((c) => {
+        const active = activeType === c.key
+        return (
+          <button
+            key={c.key}
+            id={`customer-type-${c.key.toLowerCase()}`}
+            type="button"
+            onClick={() => onTypeChange(c.key)}
+            aria-pressed={active}
+            title={c.hint}
+            className="relative flex flex-col gap-1 text-left min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            style={{
+              background: active ? `color-mix(in srgb, ${c.color} 10%, var(--bg-card))` : 'var(--bg-card)',
+              borderRadius: 16,
+              border: `1px solid ${active ? c.color : 'var(--border-color)'}`,
+              borderLeft: `3px solid ${c.color}`,
+              boxShadow: active ? `0 0 0 3px color-mix(in srgb, ${c.color} 18%, transparent)` : 'none',
+              padding: '12px 16px',
+              transition: 'all 150ms',
+            }}
+          >
+            <span className="truncate text-[11px] font-semibold uppercase" style={{ letterSpacing: '0.07em', color: active ? 'var(--text-primary)' : 'var(--text-muted)', paddingRight: 26 }}>
+              {c.label}
+            </span>
+            {loading ? (
+              <span className="skeleton block rounded-md" style={{ width: 44, height: 24, margin: '2px 0' }} />
+            ) : (
+              <span className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.1, color: 'var(--text-primary)' }}>
+                {c.count.toLocaleString('en-IN')}
               </span>
-              <span
-                style={{
-                  fontSize: '12px',
-                  color: activeType === 'ALL' ? '#ffffff' : 'var(--text-muted)',
-                  marginTop: '4px',
-                }}
-              >
-                All
-              </span>
-            </button>
-
-            {/* Type tabs */}
-            {allTypes.map((type) => {
-              const cfg = getCustomerType(type)
-              const Icon = TYPE_ICONS[type] ?? Users
-              const isActive = activeType === type
-              const count = counts[type] ?? 0
-
-              return (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => onTypeChange(type)}
-                  className="flex flex-col rounded-xl transition-all duration-150 shrink-0"
-                  style={{
-                    padding: '14px 20px',
-                    minWidth: 'fit-content',
-                    border: `1.5px solid ${isActive ? cfg.dot : 'var(--border)'}`,
-                    background: isActive ? cfg.bg : 'var(--bg-card)',
-                    cursor: 'pointer',
-                    alignItems: 'flex-start',
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: '22px',
-                      fontWeight: 700,
-                      color: isActive ? cfg.text : cfg.text + 'cc',
-                      lineHeight: 1,
-                    }}
-                  >
-                    {count}
-                  </span>
-                  <span
-                    className="flex items-center gap-1 mt-1"
-                    style={{
-                      fontSize: '12px',
-                      color: isActive ? cfg.text : cfg.text + 'cc',
-                    }}
-                  >
-                    <Icon size={14} />
-                    {cfg.label}
-                  </span>
-                </button>
-              )
-            })}
-          </>
-        )}
-      </div>
+            )}
+            <span aria-hidden="true" style={{ position: 'absolute', right: 14, bottom: 12, color: c.color, opacity: active ? 0.8 : 0.45 }}>
+              <c.Icon size={20} />
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 }

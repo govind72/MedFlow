@@ -164,3 +164,18 @@ export function formatMobile(mobile: string): string {
   }
   return mobile
 }
+
+/**
+ * Short Indian date, e.g. "03 Dec 2026". Use for dates in tables and cards.
+ */
+export function formatDateShort(dateStr: string | Date | null | undefined): string {
+  if (!dateStr) return '—'
+  const d = typeof dateStr === 'string' ? new Date(dateStr) : dateStr
+  if (Number.isNaN(d.getTime())) return '—'
+  return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(d)
+}
+
+/** "1 customer", "3 customers". */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${formatNumber(n)} ${n === 1 ? one : many}`
+}

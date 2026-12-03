@@ -27,12 +27,29 @@ export default function OrdersPage() {
 
   // Modal state
   const [createModalOpen, setCreateModalOpen] = useState(false)
-  useOpenFromQuery(() => setCreateModalOpen(true))
+  // ?customer=<id> (from a customer's profile) picks that customer in the New Order form.
+  const [initialCustomerId, setInitialCustomerId] = useState<string | null>(null)
+  useOpenFromQuery(() => {
+    const url = new URL(window.location.href)
+    const cust = url.searchParams.get('customer')
+    if (cust) {
+      setInitialCustomerId(cust)
+      url.searchParams.delete('customer')
+      window.history.replaceState(null, '', url.pathname + url.search)
+    }
+    setCreateModalOpen(true)
+  })
   // Dashboard links can open a specific "pending on" filter, e.g. /orders?pending=delivery
   useEffect(() => {
     const p = new URLSearchParams(window.location.search).get('pending')
     if (p) {
       Promise.resolve().then(() => { setActiveTab('Pending'); setPendingFilter(p as PendingFilter) })
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+    // Links from a customer's order history open the order by bill number, e.g. /orders?q=INV-204
+    const q = new URLSearchParams(window.location.search).get('q')
+    if (q) {
+      Promise.resolve().then(() => { setActiveTab('All'); setSearchQuery(q) })
       window.history.replaceState(null, '', window.location.pathname)
     }
   }, [])
@@ -74,7 +91,7 @@ export default function OrdersPage() {
     })
     if (success) {
       toast.success('Order created successfully')
-      setCreateModalOpen(false)
+      setCreateModalOpen(false); setInitialCustomerId(null)
     } else {
       toast.error(error ?? 'Failed to create order')
     }
@@ -291,9 +308,10 @@ export default function OrdersPage() {
       {/* Modals */}
       <CreateOrderModal
         open={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
+        onClose={() => { setCreateModalOpen(false); setInitialCustomerId(null) }}
         onSave={handleCreateOrder}
         loading={saving}
+        initialCustomerId={initialCustomerId}
       />
       <EditOrderModal
         open={editModalOpen}

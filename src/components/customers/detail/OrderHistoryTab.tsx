@@ -1,248 +1,152 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import { ExternalLink, PackageSearch } from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import Link from 'next/link'
+import { PackageSearch, ArrowUpRight, Check } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import type { OrderManagement } from '@/lib/types/database'
-import { formatCurrency, formatDate } from '@/lib/utils/format'
-import { StatusIcon } from '@/components/dashboard/StatusIcon'
+import type { OrderManagement, OrderStep } from '@/lib/types/database'
+import { formatCurrency, formatDateShort } from '@/lib/utils/format'
+import { isStepDone } from '@/lib/orderSteps'
+import { useLookups } from '@/contexts/LookupsContext'
 import { PaymentBadge } from '@/components/dashboard/PaymentBadge'
+import { EmptyState } from '@/components/shared/EmptyState'
 
-interface OrderHistoryTabProps {
-  customerId: string
-}
+type Filter = 'All' | 'Pending' | 'Completed'
 
-type ActiveTab = 'Pending' | 'Completed'
-
-function SkeletonRow() {
+/** One dot per order step, filled when done, plus "2 of 4 done". */
+function StepProgress({ order, steps }: { order: OrderManagement; steps: OrderStep[] }) {
+  const done = steps.filter((s) => isStepDone(order, s))
+  const missing = steps.filter((s) => !isStepDone(order, s)).map((s) => s.name)
+  const label = missing.length === 0 ? 'All steps done' : `Waiting on: ${missing.join(', ')}`
   return (
-    <tr>
-      {Array.from({ length: 8 }).map((_, i) => (
-        <td key={i} className="px-4 py-[14px]">
-          <div
-            style={{
-              width: i === 0 || i === 1 ? '90px' : i === 7 ? '60px' : '50px',
-              height: 14,
-              borderRadius: 4,
-              background: 'var(--bg-subtle)',
-              animation: 'oh-shimmer 1.5s ease-in-out infinite',
-              animationDelay: `${i * 0.05}s`,
-            }}
-          />
-        </td>
-      ))}
-    </tr>
+    <div className="flex items-center gap-2" title={label}>
+      <span className="flex items-center gap-1" aria-hidden="true">
+        {steps.map((s) => {
+          const ok = isStepDone(order, s)
+          return (
+            <span key={s.id} className="flex items-center justify-center rounded-full"
+              style={{ width: 16, height: 16, background: ok ? s.color : 'transparent', border: `1.5px solid ${ok ? s.color : 'var(--border-md)'}`, color: '#fff' }}>
+              {ok && <Check size={10} strokeWidth={3} />}
+            </span>
+          )
+        })}
+      </span>
+      <span className="text-[12.5px] whitespace-nowrap" style={{ color: missing.length === 0 ? 'var(--success-text)' : 'var(--text-secondary)' }}>
+        {done.length} of {steps.length} done
+      </span>
+      <span className="sr-only">{label}</span>
+    </div>
   )
 }
 
-const HEADERS = ['Bill & Date', 'Logistics', 'Order Form', 'Signed Bill', 'Delivered', 'Clearance', 'Amount', 'Action']
-
-export function OrderHistoryTab({ customerId }: OrderHistoryTabProps) {
-  const router = useRouter()
+export function OrderHistoryTab({ customerId, onCount }: { customerId: string; onCount?: (n: number) => void }) {
+  const { activeOrderSteps } = useLookups()
   const [orders, setOrders] = useState<OrderManagement[]>([])
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<ActiveTab>('Pending')
+  const [filter, setFilter] = useState<Filter>('All')
 
   useEffect(() => {
     let cancelled = false
-    async function fetch() {
-      setLoading(true)
+    async function load() {
       const supabase = createClient()
       const { data } = await supabase
         .from('v_order_management')
         .select('*')
         .eq('customer_id', customerId)
         .order('order_date', { ascending: false })
-      if (!cancelled) {
-        setOrders((data ?? []) as OrderManagement[])
-        setLoading(false)
+      const rows = (data ?? []) as OrderManagement[]
+      // Ticks for steps a business added itself (missing before that migration: ignore quietly).
+      if (rows.length > 0) {
+        const { data: prog } = await supabase.from('order_step_progress').select('order_id, step_id, done').in('order_id', rows.map((o) => o.order_id))
+        const map = new Map<string, Record<string, boolean>>()
+        for (const p of (prog ?? []) as { order_id: string; step_id: string; done: boolean }[]) {
+          map.set(p.order_id, { ...(map.get(p.order_id) ?? {}), [p.step_id]: p.done })
+        }
+        for (const o of rows) o.step_progress = map.get(o.order_id) ?? {}
       }
+      if (cancelled) return
+      setOrders(rows)
+      setLoading(false)
     }
-    fetch()
+    load()
     return () => { cancelled = true }
   }, [customerId])
 
-  const pendingOrders = orders.filter((o) => o.order_status === 'Pending')
-  const completedOrders = orders.filter((o) => o.order_status === 'Completed')
-  const displayed = activeTab === 'Pending' ? pendingOrders : completedOrders
+  useEffect(() => { if (!loading) onCount?.(orders.length) }, [loading, orders.length, onCount])
+
+  const counts = useMemo(() => ({
+    All: orders.length,
+    Pending: orders.filter((o) => o.order_status === 'Pending').length,
+    Completed: orders.filter((o) => o.order_status === 'Completed').length,
+  }), [orders])
+  const shown = filter === 'All' ? orders : orders.filter((o) => o.order_status === filter)
 
   return (
     <div>
-      <style>{`
-        @keyframes oh-shimmer {
-          0%, 100% { opacity: 0.45; }
-          50%       { opacity: 0.9;  }
-        }
-      `}</style>
-
-      {/* Tab toggle */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px', gap: '8px' }}>
-        {(['Pending', 'Completed'] as ActiveTab[]).map((tab) => {
-          const count = tab === 'Pending' ? pendingOrders.length : completedOrders.length
-          const isActive = activeTab === tab
+      <div role="group" aria-label="Show orders" className="flex flex-wrap gap-2 px-5 pt-4">
+        {(['All', 'Pending', 'Completed'] as Filter[]).map((f) => {
+          const on = filter === f
           return (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setActiveTab(tab)}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '9999px',
-                fontSize: '13px',
-                fontWeight: 500,
-                border: 'none',
-                cursor: 'pointer',
-                background: isActive ? 'var(--navy-900)' : 'var(--bg-subtle)',
-                color: isActive ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 150ms',
-              }}
-            >
-              {tab} ({count})
+            <button key={f} type="button" aria-pressed={on} onClick={() => setFilter(f)}
+              className="h-9 rounded-full px-3.5 text-[13px] font-semibold transition-colors"
+              style={{ background: on ? 'var(--teal-500)' : 'var(--bg-subtle)', color: on ? '#fff' : 'var(--text-secondary)', border: `1px solid ${on ? 'var(--teal-500)' : 'var(--border-color)'}` }}>
+              {f} <span className="tabular-nums" style={{ opacity: 0.85 }}>{counts[f]}</span>
             </button>
           )
         })}
       </div>
 
-      {/* Table */}
-      <div
-        style={{
-          background: 'var(--bg-card)',
-          borderRadius: '12px',
-          border: '1px solid var(--border-color)',
-          overflow: 'hidden',
-        }}
-      >
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', minWidth: '860px', borderCollapse: 'collapse' }}>
+      {loading ? (
+        <div className="grid gap-2 p-5">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton rounded-lg" style={{ height: 44 }} />)}</div>
+      ) : shown.length === 0 ? (
+        <EmptyState
+          icon={PackageSearch}
+          title={orders.length === 0 ? 'No orders yet' : filter === 'Pending' ? 'No pending orders' : 'No completed orders yet'}
+          description={orders.length === 0 ? 'Orders for this customer will show here once you create one.' : undefined}
+        />
+      ) : (
+        <div className="overflow-x-auto mt-3">
+          <table className="w-full border-collapse" style={{ minWidth: 720 }}>
             <thead>
-              <tr style={{ background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-color)' }}>
-                {HEADERS.map((h) => (
-                  <th
-                    key={h}
-                    style={{
-                      padding: '12px 16px',
-                      textAlign: 'left',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: 'var(--text-secondary)',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {h}
-                  </th>
-                ))}
+              <tr style={{ borderBottom: '1px solid var(--border-color)', borderTop: '1px solid var(--border-color)' }}>
+                <th scope="col" className="micro-label pl-5 pr-4 py-2.5 text-left">Bill</th>
+                <th scope="col" className="micro-label px-4 py-2.5 text-left">Progress</th>
+                <th scope="col" className="micro-label px-4 py-2.5 text-right">Amount</th>
+                <th scope="col" className="micro-label px-4 py-2.5 text-right">Balance</th>
+                <th scope="col" className="micro-label px-4 py-2.5 text-left">Payment</th>
+                <th scope="col" className="pl-4 pr-5 py-2.5"><span className="sr-only">Open</span></th>
               </tr>
             </thead>
             <tbody>
-              {loading ? (
-                <>
-                  {Array.from({ length: 4 }).map((_, i) => <SkeletonRow key={i} />)}
-                </>
-              ) : displayed.length === 0 ? (
-                <tr>
-                  <td colSpan={8}>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 24px', gap: '12px' }}>
-                      <PackageSearch size={40} style={{ color: 'var(--text-muted)' }} />
-                      <p style={{ fontSize: '15px', fontWeight: 500, color: 'var(--text-primary)', margin: 0 }}>
-                        {activeTab === 'Pending' ? 'No pending orders for this customer' : 'No completed orders yet'}
-                      </p>
-                    </div>
+              {shown.map((o) => (
+                <tr key={o.order_id} className="product-row" style={{ borderBottom: '1px solid var(--border-color)' }}>
+                  <td className="pl-5 pr-4 py-3 whitespace-nowrap">
+                    <p className="text-[14px] font-semibold font-mono" style={{ color: 'var(--text-primary)' }}>{o.bill_number || 'No bill no.'}</p>
+                    <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                      {formatDateShort(o.order_date)}{o.logistics_company_name ? `, via ${o.logistics_company_name}` : ''}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3">
+                    {o.order_status === 'Completed'
+                      ? <span className="text-[12.5px] font-medium" style={{ color: 'var(--success-text)' }}>Completed {o.completed_at ? formatDateShort(o.completed_at) : ''}</span>
+                      : <StepProgress order={o} steps={activeOrderSteps} />}
+                  </td>
+                  <td className="px-4 py-3 text-right text-[14px] font-semibold tabular-nums whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{formatCurrency(o.total_amount)}</td>
+                  <td className="px-4 py-3 text-right text-[14px] tabular-nums whitespace-nowrap" style={{ color: o.balance_due > 0 ? 'var(--danger-text)' : 'var(--text-muted)' }}>
+                    {o.balance_due > 0 ? formatCurrency(o.balance_due) : '—'}
+                  </td>
+                  <td className="px-4 py-3"><PaymentBadge status={o.payment_status} /></td>
+                  <td className="pl-4 pr-5 py-3 text-right">
+                    <Link href={`/orders?q=${encodeURIComponent(o.bill_number || o.customer_name)}`} className="row-icon-btn" aria-label={`Open bill ${o.bill_number || ''} in Orders`} title="Open in Orders">
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </Link>
                   </td>
                 </tr>
-              ) : (
-                displayed.map((order, idx) => (
-                  <tr
-                    key={order.order_id}
-                    style={{
-                      borderBottom: idx < displayed.length - 1 ? '1px solid var(--border-color)' : 'none',
-                      verticalAlign: 'middle',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-subtle)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                  >
-                    {/* Bill & Date */}
-                    <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                      <p style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)', margin: 0 }}>
-                        {order.bill_number || 'N/A'}
-                      </p>
-                      <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
-                        {formatDate(order.order_date)}
-                      </p>
-                    </td>
-
-                    {/* Logistics */}
-                    <td style={{ padding: '14px 16px' }}>
-                      <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
-                        {order.logistics_company_name || 'N/A'}
-                      </p>
-                      <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
-                        {order.courier_details || 'Self Pickup'}
-                      </p>
-                    </td>
-
-                    {/* Order Form */}
-                    <td style={{ padding: '14px 16px' }}>
-                      <StatusIcon value={order.order_form_received} size="sm" />
-                    </td>
-
-                    {/* Signed Bill */}
-                    <td style={{ padding: '14px 16px' }}>
-                      <StatusIcon value={order.signed_bill_received} size="sm" />
-                    </td>
-
-                    {/* Delivered */}
-                    <td style={{ padding: '14px 16px' }}>
-                      <StatusIcon value={order.delivered} size="sm" />
-                    </td>
-
-                    {/* Clearance */}
-                    <td style={{ padding: '14px 16px' }}>
-                      <StatusIcon value={order.bill_cleared} size="sm" />
-                    </td>
-
-                    {/* Amount */}
-                    <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                      <p style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
-                        {formatCurrency(order.total_amount)}
-                      </p>
-                      <div style={{ marginTop: '4px' }}>
-                        <PaymentBadge status={order.payment_status} />
-                      </div>
-                    </td>
-
-                    {/* Action */}
-                    <td style={{ padding: '14px 16px' }}>
-                      <button
-                        type="button"
-                        onClick={() => router.push('/orders')}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          width: 32,
-                          height: 32,
-                          borderRadius: '8px',
-                          border: 'none',
-                          background: 'var(--teal-50)',
-                          color: 'var(--teal-500)',
-                          cursor: 'pointer',
-                          transition: 'all 150ms',
-                        }}
-                        title="View in orders"
-                      >
-                        <ExternalLink size={15} />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
+              ))}
             </tbody>
           </table>
         </div>
-      </div>
+      )}
     </div>
   )
 }

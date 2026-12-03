@@ -1,198 +1,105 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { CreditCard, CheckCircle2, Clock, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { useState, useEffect } from 'react'
+import Link from 'next/link'
+import { CreditCard } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { Payment } from '@/lib/types/database'
-import { formatCurrency, formatDate, formatDateLong } from '@/lib/utils/format'
+import { formatCurrency, formatDateShort } from '@/lib/utils/format'
 import { useBusinessContext } from '@/contexts/BusinessContext'
+import { EmptyState } from '@/components/shared/EmptyState'
 
-interface PaymentHistoryTabProps {
-  customerId: string
-}
+type PaymentWithBill = Payment & { bill_number: string | null }
 
-interface PaymentWithOrder extends Payment {
-  bill_number?: string | null
-  order_id_short?: string
-}
+const PAGE = 15
 
-function ShimmerRow() {
-  return (
-    <tr>
-      {[80, 100, 60, 80].map((w, i) => (
-        <td key={i} style={{ padding: '14px 16px' }}>
-          <div style={{ width: w, height: 13, borderRadius: 4, background: 'var(--bg-subtle)', animation: 'pay-shimmer 1.5s ease-in-out infinite', animationDelay: `${i * 0.07}s` }} />
-        </td>
-      ))}
-    </tr>
-  )
-}
-
-export function PaymentHistoryTab({ customerId }: PaymentHistoryTabProps) {
-  const router = useRouter()
+export function PaymentHistoryTab({ customerId, onCount }: { customerId: string; onCount?: (n: number) => void }) {
   const { businessId } = useBusinessContext()
-  const [payments, setPayments] = useState<PaymentWithOrder[]>([])
+  const [payments, setPayments] = useState<PaymentWithBill[]>([])
   const [loading, setLoading] = useState(true)
-  const [showAll, setShowAll] = useState(false)
-
-  const fetchPayments = useCallback(async () => {
-    setLoading(true)
-    const supabase = createClient()
-
-    // Fetch payments for this customer, join order bill_number via order_id
-    const { data } = await supabase
-      .from('payments')
-      .select(`
-        *,
-        orders!inner(bill_number)
-      `)
-      .eq('customer_id', customerId)
-      .eq('business_id', businessId)
-      .order('created_at', { ascending: false })
-
-    if (data) {
-      setPayments(
-        data.map((p) => ({
-          ...(p as Payment),
-          bill_number: (p as unknown as { orders?: { bill_number?: string } }).orders?.bill_number ?? null,
-        }))
-      )
-    }
-    setLoading(false)
-  }, [customerId, businessId])
+  const [limit, setLimit] = useState(PAGE)
 
   useEffect(() => {
-    Promise.resolve().then(() => {
-      fetchPayments()
-    })
-  }, [fetchPayments])
+    let cancelled = false
+    createClient()
+      .from('payments')
+      .select('*, orders(bill_number)')
+      .eq('customer_id', customerId)
+      .eq('business_id', businessId)
+      .order('payment_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .then(({ data }) => {
+        if (cancelled) return
+        const rows = (data ?? []).map((p) => ({
+          ...(p as Payment),
+          bill_number: (p as { orders?: { bill_number?: string | null } | null }).orders?.bill_number ?? null,
+        }))
+        setPayments(rows)
+        setLoading(false)
+        onCount?.(rows.length)
+      })
+    return () => { cancelled = true }
+  }, [customerId, businessId, onCount])
 
-  const displayed = showAll ? payments : payments.slice(0, 10)
+  if (loading) return <div className="grid gap-2 p-5">{[0, 1, 2].map((i) => <div key={i} className="skeleton rounded-lg" style={{ height: 44 }} />)}</div>
+  if (payments.length === 0) {
+    return <EmptyState icon={CreditCard} title="No payments yet" description="Payments you record against this customer's bills will show here." />
+  }
 
-  const totalReceived = payments.reduce((sum, p) => sum + p.amount, 0)
-  const fullPayments = payments.filter(p => p.payment_type === 'Full').length
-  const partialPayments = payments.filter(p => p.payment_type === 'Partial').length
-
+  const total = payments.reduce((s, p) => s + Number(p.amount), 0)
+  const shown = payments.slice(0, limit)
   return (
     <div>
-      <style>{`
-        @keyframes pay-shimmer { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.9; } }
-      `}</style>
-
-      {/* Summary strip */}
-      {!loading && payments.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '16px' }}>
-          {[
-            { label: 'Total Received', value: formatCurrency(totalReceived), color: 'var(--success)', bg: 'var(--success-bg)' },
-            { label: 'Full Payments', value: String(fullPayments), color: 'var(--teal-500)', bg: 'var(--teal-50)' },
-            { label: 'Partial Payments', value: String(partialPayments), color: 'var(--warning)', bg: 'var(--warning-bg)' },
-          ].map(({ label, value, color, bg }) => (
-            <div key={label} style={{ background: bg, borderRadius: '10px', padding: '14px 16px' }}>
-              <p style={{ fontSize: '11px', fontWeight: 600, color, letterSpacing: '0.05em', textTransform: 'uppercase', margin: 0 }}>{label}</p>
-              <p style={{ fontSize: '22px', fontWeight: 700, color, margin: '4px 0 0' }}>{value}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Table */}
-      <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-color)', boxShadow: '0 1px 2px rgba(15,23,42,0.05)', overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse" style={{ minWidth: 600 }}>
           <thead>
-            <tr style={{ background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-color)' }}>
-              {['Date', 'Bill / Order', 'Type', 'Amount'].map(h => (
-                <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{h}</th>
-              ))}
+            <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
+              <th scope="col" className="micro-label pl-5 pr-4 py-2.5 text-left">Date</th>
+              <th scope="col" className="micro-label px-4 py-2.5 text-left">Against bill</th>
+              <th scope="col" className="micro-label px-4 py-2.5 text-left">Type</th>
+              <th scope="col" className="micro-label px-4 py-2.5 text-left">Note</th>
+              <th scope="col" className="micro-label pl-4 pr-5 py-2.5 text-right">Amount</th>
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              Array.from({ length: 5 }).map((_, i) => <ShimmerRow key={i} />)
-            ) : payments.length === 0 ? (
-              <tr>
-                <td colSpan={4}>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '48px 24px', gap: '10px' }}>
-                    <CreditCard size={44} style={{ color: 'var(--text-muted)', opacity: 0.4 }} />
-                    <p style={{ fontSize: '16px', fontWeight: 500, color: 'var(--text-primary)', margin: 0 }}>No payments yet</p>
-                    <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: 0 }}>Payments will appear here once recorded</p>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              displayed.map((p, idx) => (
-                <tr key={p.id}
-                  style={{ borderBottom: idx < displayed.length - 1 ? '1px solid var(--border-color)' : 'none', transition: 'background 120ms' }}
-                  onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-subtle)'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-
-                  {/* Date */}
-                  <td style={{ padding: '14px 16px' }}>
-                    <p style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)', margin: 0 }}>{formatDate(p.payment_date)}</p>
-                    <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '2px 0 0' }}>{formatDateLong(p.payment_date)}</p>
+            {shown.map((p) => {
+              const full = p.payment_type === 'Full'
+              return (
+                <tr key={p.id} className="product-row" style={{ borderBottom: '1px solid var(--border-color)' }}>
+                  <td className="pl-5 pr-4 py-3 text-[14px] whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{formatDateShort(p.payment_date)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    {p.bill_number
+                      ? <Link href={`/orders?q=${encodeURIComponent(p.bill_number)}`} className="product-link font-mono text-[13.5px] font-semibold">{p.bill_number}</Link>
+                      : <span style={{ color: 'var(--text-muted)' }}>—</span>}
                   </td>
-
-                  {/* Bill */}
-                  <td style={{ padding: '14px 16px' }}>
-                    <button
-                      type="button"
-                      onClick={() => router.push(`/orders`)}
-                      style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--teal-500)' }}>
-                        {p.bill_number || 'N/A'}
-                      </span>
-                      <ExternalLink size={12} style={{ color: 'var(--teal-500)', opacity: 0.7 }} />
-                    </button>
-                    <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '2px 0 0', fontFamily: 'monospace' }}>{p.order_id.slice(0, 8)}…</p>
+                  <td className="px-4 py-3">
+                    <span className="inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
+                      style={{ background: full ? 'var(--success-bg)' : 'var(--warning-bg)', color: full ? 'var(--success-text)' : 'var(--warning-text)' }}>
+                      {full ? 'Full payment' : 'Part payment'}
+                    </span>
                   </td>
-
-                  {/* Type badge */}
-                  <td style={{ padding: '14px 16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {p.payment_type === 'Full'
-                        ? <CheckCircle2 size={14} style={{ color: 'var(--success)' }} />
-                        : <Clock size={14} style={{ color: 'var(--warning)' }} />
-                      }
-                      <span style={{
-                        padding: '3px 10px',
-                        borderRadius: '9999px',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        background: p.payment_type === 'Full' ? 'var(--success-bg)' : 'var(--warning-bg)',
-                        color: p.payment_type === 'Full' ? 'var(--success-text)' : 'var(--warning-text)',
-                      }}>
-                        {p.payment_type}
-                      </span>
-                    </div>
-                  </td>
-
-                  {/* Amount */}
-                  <td style={{ padding: '14px 16px' }}>
-                    <p style={{ fontSize: '15px', fontWeight: 700, color: 'var(--success)', margin: 0 }}>
-                      {formatCurrency(p.amount)}
-                    </p>
-                  </td>
+                  <td className="px-4 py-3 text-[13px] max-w-[240px] truncate" style={{ color: 'var(--text-secondary)' }} title={p.notes ?? undefined}>{p.notes || '—'}</td>
+                  <td className="pl-4 pr-5 py-3 text-right text-[14px] font-semibold tabular-nums whitespace-nowrap" style={{ color: 'var(--success-text)' }}>{formatCurrency(Number(p.amount))}</td>
                 </tr>
-              ))
-            )}
+              )
+            })}
           </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={4} className="pl-5 pr-4 py-3 text-[13px]" style={{ color: 'var(--text-muted)' }}>
+                {payments.length === 1 ? '1 payment' : `${payments.length} payments`} received in total
+              </td>
+              <td className="pl-4 pr-5 py-3 text-right text-[14px] font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>{formatCurrency(total)}</td>
+            </tr>
+          </tfoot>
         </table>
-
-        {/* Show more / less */}
-        {!loading && payments.length > 10 && (
-          <div style={{ borderTop: '1px solid var(--border-color)', display: 'flex', justifyContent: 'center', padding: '12px' }}>
-            <button type="button" onClick={() => setShowAll(!showAll)}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 20px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-subtle)', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '13px', fontWeight: 500 }}>
-              {showAll ? <><ChevronUp size={14} />Show less</> : <><ChevronDown size={14} />Show all {payments.length} payments</>}
-            </button>
-          </div>
-        )}
       </div>
-
-      {!loading && payments.length > 0 && (
-        <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px', textAlign: 'right' }}>
-          {payments.length} payment{payments.length !== 1 ? 's' : ''} total
-        </p>
+      {payments.length > limit && (
+        <div className="flex justify-center px-5 pb-4">
+          <button type="button" className="btn-outline" onClick={() => setLimit((l) => l + PAGE)}>
+            Show {Math.min(PAGE, payments.length - limit)} more
+          </button>
+        </div>
       )}
     </div>
   )

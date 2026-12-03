@@ -1,377 +1,188 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { createPortal } from 'react-dom'
-import { useForm } from 'react-hook-form'
+import { useState, useEffect, useMemo } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { X, Loader2 } from 'lucide-react'
+import { Tag, Search, Check } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types/database'
 import { formatCurrency } from '@/lib/utils/format'
+import { useBusinessContext } from '@/contexts/BusinessContext'
 import { CategoryBadge } from '@/components/products/CategoryBadge'
 import { useModalA11y } from '@/hooks/useModalA11y'
+import { FormPopup, Field, TextInput } from '@/components/ui/form-popup'
 
-// ── Schema ────────────────────────────────────────────────────────────────────
 const SpecialPriceSchema = z.object({
-  product_id: z.string().uuid('Select a product'),
-  special_price: z.number({ error: 'Enter a valid price' }).min(0.01, 'Price must be greater than 0'),
-  moq: z.number({ error: 'Enter a valid number' }).int().min(1, 'MOQ must be at least 1'),
+  product_id: z.string().uuid('Pick a medicine from the list.'),
+  special_price: z.number({ error: 'Enter the price in ₹.' }).gt(0, 'Enter a price above ₹0.'),
+  moq: z.number({ error: 'Enter a quantity.' }).int('Use a whole number.').min(1, 'Minimum order is at least 1.'),
 })
 
 export type SpecialPriceFormData = z.infer<typeof SpecialPriceSchema>
+
+type PickProduct = Pick<Product, 'id' | 'product_name' | 'salt' | 'mrp' | 'selling_price' | 'category' | 'moq'>
+
+/** A price being edited: its medicine is fixed. */
+export interface EditingSpecialPrice {
+  product: PickProduct
+  special_price: number
+  moq: number
+}
 
 interface AssignSpecialPriceModalProps {
   open: boolean
   onClose: () => void
   onSave: (data: SpecialPriceFormData) => Promise<void>
+  /** Medicines that already have a special price (hidden from the picker). */
   existingProductIds: string[]
   loading: boolean
+  editing?: EditingSpecialPrice | null
+  customerName?: string
 }
 
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: '11px',
-  fontWeight: 600,
-  color: 'var(--text-secondary)',
-  letterSpacing: '0.05em',
-  marginBottom: '4px',
-  textTransform: 'uppercase' as const,
-}
-
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null
-  return <p style={{ fontSize: '12px', color: 'var(--danger)', marginTop: '4px' }}>{message}</p>
-}
-
-function NumInput({
-  hasError,
-  ...props
-}: React.InputHTMLAttributes<HTMLInputElement> & { hasError?: boolean }) {
-  return (
-    <input
-      className="w-full outline-none"
-      style={{
-        border: `1.5px solid ${hasError ? 'var(--danger)' : 'var(--border-color)'}`,
-        borderRadius: '8px',
-        padding: '10px 14px',
-        fontSize: '14px',
-        color: 'var(--text-primary)',
-        background: 'var(--bg-card)',
-        width: '100%',
-        boxSizing: 'border-box' as const,
-      }}
-      onFocus={(e) => { e.currentTarget.style.borderColor = 'var(--teal-500)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(14,165,160,0.1)' }}
-      onBlur={(e) => { e.currentTarget.style.borderColor = hasError ? 'var(--danger)' : 'var(--border-color)'; e.currentTarget.style.boxShadow = 'none' }}
-      {...props}
-    />
-  )
-}
-
-export function AssignSpecialPriceModal({
-  open,
-  onClose,
-  onSave,
-  existingProductIds,
-  loading,
-}: AssignSpecialPriceModalProps) {
+export function AssignSpecialPriceModal({ open, onClose, onSave, existingProductIds, loading, editing, customerName }: AssignSpecialPriceModalProps) {
   useModalA11y(open, onClose)
-  const [products, setProducts] = useState<Product[]>([])
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const { businessId } = useBusinessContext()
+  const [products, setProducts] = useState<PickProduct[]>([])
   const [loadingProducts, setLoadingProducts] = useState(false)
+  const [query, setQuery] = useState('')
 
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    reset,
-    formState: { errors },
-  } = useForm<SpecialPriceFormData>({
+  const { register, handleSubmit, setValue, reset, control, formState: { errors } } = useForm<SpecialPriceFormData>({
     resolver: zodResolver(SpecialPriceSchema),
-    defaultValues: { product_id: '', special_price: 0, moq: 1 },
+    defaultValues: { product_id: '', special_price: undefined as unknown as number, moq: 1 },
   })
-
-  const specialPriceVal = watch('special_price')
-
-  // Savings % calculation
-  const savingsPct =
-    selectedProduct && specialPriceVal > 0 && selectedProduct.selling_price > 0
-      ? Math.round((1 - specialPriceVal / selectedProduct.selling_price) * 100)
-      : 0
+  const [productId, price] = useWatch({ control, name: ['product_id', 'special_price'] })
 
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    async function fetchProducts() {
+    async function prepare() {
+      await Promise.resolve()
+      if (cancelled) return
+      setQuery('')
+      if (editing) {
+        reset({ product_id: editing.product.id, special_price: editing.special_price, moq: editing.moq })
+        setProducts([editing.product])
+        return
+      }
+      reset({ product_id: '', special_price: undefined as unknown as number, moq: 1 })
       setLoadingProducts(true)
-      const supabase = createClient()
-      const { data } = await supabase
+      const { data } = await createClient()
         .from('products')
-        .select('id, product_name, salt, mrp, selling_price, category')
+        .select('id, product_name, salt, mrp, selling_price, category, moq')
+        .eq('business_id', businessId)
         .eq('is_active', true)
         .order('product_name')
-      if (!cancelled && data) {
-        const filtered = (data as Product[]).filter(
-          (p) => !existingProductIds.includes(p.id)
-        )
-        setProducts(filtered)
-      }
-      if (!cancelled) setLoadingProducts(false)
+      if (cancelled) return
+      setProducts(((data ?? []) as PickProduct[]).filter((p) => !existingProductIds.includes(p.id)))
+      setLoadingProducts(false)
     }
-    fetchProducts()
-    reset({ product_id: '', special_price: 0, moq: 1 })
-    setSelectedProduct(null)
+    prepare()
     return () => { cancelled = true }
-  }, [open, existingProductIds, reset])
+  }, [open, editing, existingProductIds, reset, businessId])
 
-  function handleProductChange(productId: string) {
-    setValue('product_id', productId)
-    const found = products.find((p) => p.id === productId) ?? null
-    setSelectedProduct(found)
-    if (found) {
-      setValue('moq', found.moq)
-    }
+  const selected = products.find((p) => p.id === productId) ?? null
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = q ? products.filter((p) => p.product_name.toLowerCase().includes(q) || (p.salt ?? '').toLowerCase().includes(q)) : products
+    return list.slice(0, 50)
+  }, [products, query])
+
+  function pick(p: PickProduct) {
+    setValue('product_id', p.id, { shouldValidate: true })
+    setValue('moq', p.moq || 1)
   }
 
-  if (!open) return null
+  const diffPct = selected && price > 0 && selected.selling_price > 0
+    ? Math.round(((price - selected.selling_price) / selected.selling_price) * 1000) / 10
+    : null
 
-  return createPortal(
-    <>
-      <div
-        onClick={onClose}
-        style={{ position: 'fixed', inset: 0, zIndex: 49, background: 'rgba(0,0,0,0.35)' }}
-      />
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 50,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '16px',
-          pointerEvents: 'none',
-        }}
-      >
-        <div
-          style={{
-            width: '100%',
-            maxWidth: '480px',
-            borderRadius: '16px',
-            overflow: 'hidden',
-            background: 'var(--bg-card)',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.18)',
-            pointerEvents: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            maxHeight: '90vh',
-          }}
-        >
-          {/* Header */}
-          <div
-            style={{
-              flexShrink: 0,
-              display: 'flex',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              padding: '20px 24px',
-              background: 'linear-gradient(135deg, var(--teal-500) 0%, var(--teal-400) 100%)',
-            }}
-          >
-            <div>
-              <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#ffffff', margin: 0 }}>
-                Assign Special Price
-              </h2>
-              <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: '13px', marginTop: '2px', marginBottom: 0 }}>
-                Set custom rate for this customer
-              </p>
+  return (
+    <FormPopup
+      open={open}
+      onClose={onClose}
+      title={editing ? 'Change special price' : 'Set a special price'}
+      subtitle={customerName ? `${customerName} will be billed this rate instead of the normal selling price` : undefined}
+      icon={<Tag size={20} aria-hidden="true" />}
+      width={620}
+      formId="special-price-form"
+      submitLabel={editing ? 'Save Price' : 'Set Price'}
+      loading={loading}
+    >
+      <form id="special-price-form" noValidate onSubmit={handleSubmit(onSave)} className="grid gap-5">
+        <input type="hidden" {...register('product_id')} />
+
+        {!editing && (
+          <div>
+            <label htmlFor="sp-product-search" className="block mb-1 text-[12.5px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+              Medicine <span style={{ color: 'var(--danger)' }}>*</span>
+            </label>
+            <div className="relative">
+              <Search size={15} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--teal-500)' }} />
+              <input id="sp-product-search" type="search" className="form-input" style={{ paddingLeft: 34 }} placeholder="Search by name or salt, e.g. Paracetamol"
+                value={query} onChange={(e) => setQuery(e.target.value)} aria-controls="sp-product-list" autoComplete="off" />
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'rgba(255,255,255,0.85)', flexShrink: 0 }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.15)')}
-              onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          {/* Body */}
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'scroll' }}>
-            <form id="special-price-form" onSubmit={handleSubmit(onSave)}>
-              <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-
-                {/* Product select */}
-                <div>
-                  <label style={labelStyle}>Select Product *</label>
-                  {loadingProducts ? (
-                    <div style={{ height: 42, borderRadius: '8px', background: 'var(--bg-subtle)', animation: 'fin-shimmer 1.5s ease-in-out infinite' }} />
-                  ) : (
-                    <select
-                      value={watch('product_id')}
-                      onChange={(e) => handleProductChange(e.target.value)}
-                      style={{
-                        width: '100%',
-                        border: `1.5px solid ${errors.product_id ? 'var(--danger)' : 'var(--border-color)'}`,
-                        borderRadius: '8px',
-                        padding: '10px 14px',
-                        fontSize: '14px',
-                        color: watch('product_id') ? 'var(--text-primary)' : 'var(--text-muted)',
-                        background: 'var(--bg-card)',
-                        cursor: 'pointer',
-                        outline: 'none',
-                        boxSizing: 'border-box' as const,
-                      }}
-                    >
-                      <option value="">— Select a product —</option>
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.product_name}{p.salt ? ` (${p.salt})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {/* hidden input to register in form */}
-                  <input type="hidden" {...register('product_id')} />
-                  <FieldError message={errors.product_id?.message} />
-                </div>
-
-                {/* Product info card */}
-                {selectedProduct && (
-                  <div
-                    style={{
-                      background: 'var(--bg-subtle)',
-                      borderRadius: '10px',
-                      padding: '12px 14px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '6px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <CategoryBadge category={selectedProduct.category} />
-                      <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                        {selectedProduct.product_name}
+            <div id="sp-product-list" role="listbox" aria-label="Medicines" className="mt-2 max-h-56 overflow-y-auto rounded-xl" style={{ border: `1px solid ${errors.product_id ? 'var(--danger)' : 'var(--border-color)'}` }}>
+              {loadingProducts ? (
+                <div className="grid gap-1.5 p-2">{[0, 1, 2].map((i) => <div key={i} className="skeleton rounded-lg" style={{ height: 40 }} />)}</div>
+              ) : matches.length === 0 ? (
+                <p className="px-4 py-6 text-center text-[13px]" style={{ color: 'var(--text-muted)' }}>
+                  {products.length === 0 ? 'Every medicine already has a special price for this customer.' : 'No medicine matches that search.'}
+                </p>
+              ) : (
+                matches.map((p) => {
+                  const on = p.id === productId
+                  return (
+                    <button key={p.id} type="button" role="option" aria-selected={on} onClick={() => pick(p)}
+                      className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-[var(--bg-subtle)]"
+                      style={{ background: on ? 'var(--teal-50)' : undefined, borderBottom: '1px solid var(--border-color)' }}>
+                      <CategoryBadge category={p.category} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14px] font-medium" style={{ color: 'var(--text-primary)' }}>{p.product_name}</span>
+                        {p.salt && <span className="block truncate text-[12px]" style={{ color: 'var(--text-muted)' }}>{p.salt}</span>}
                       </span>
-                    </div>
-                    {selectedProduct.salt && (
-                      <p style={{ fontSize: '13px', color: 'var(--text-secondary)', fontStyle: 'italic', margin: 0 }}>
-                        {selectedProduct.salt}
-                      </p>
-                    )}
-                    <div style={{ display: 'flex', gap: '16px', fontSize: '13px', color: 'var(--text-secondary)' }}>
-                      <span style={{ textDecoration: 'line-through', color: 'var(--text-muted)' }}>
-                        MRP: {formatCurrency(selectedProduct.mrp)}
-                      </span>
-                      <span>Standard: {formatCurrency(selectedProduct.selling_price)}</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Special price */}
-                <div>
-                  <label style={labelStyle}>Special Price (₹) *</label>
-                  <NumInput
-                    type="number"
-                    min={0}
-                    step={0.01}
-                    placeholder="0.00"
-                    hasError={!!errors.special_price}
-                    {...register('special_price', { valueAsNumber: true })}
-                  />
-                  <FieldError message={errors.special_price?.message} />
-                  {selectedProduct && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', fontSize: '13px', color: 'var(--text-secondary)' }}>
-                      <span>Standard: {formatCurrency(selectedProduct.selling_price)}</span>
-                      {savingsPct > 0 && (
-                        <span
-                          style={{
-                            padding: '2px 8px',
-                            borderRadius: '9999px',
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            background: 'var(--success-bg)',
-                            color: 'var(--success-text)',
-                          }}
-                        >
-                          Save {savingsPct}%
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* MOQ */}
-                <div>
-                  <label style={labelStyle}>MOQ (Min. Order Qty) *</label>
-                  <NumInput
-                    type="number"
-                    min={1}
-                    placeholder="Minimum quantity for this price"
-                    hasError={!!errors.moq}
-                    {...register('moq', { valueAsNumber: true })}
-                  />
-                  <FieldError message={errors.moq?.message} />
-                  {selectedProduct && (
-                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                      Standard MOQ: {selectedProduct.moq}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </form>
+                      <span className="text-[13px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>{formatCurrency(p.selling_price)}</span>
+                      <span className="w-4" aria-hidden="true">{on && <Check size={16} style={{ color: 'var(--teal-500)' }} />}</span>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+            {errors.product_id && <span role="alert" className="block mt-1 text-[12px]" style={{ color: 'var(--danger)' }}>{errors.product_id.message}</span>}
           </div>
+        )}
 
-          {/* Footer */}
-          <div
-            style={{
-              flexShrink: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '16px 24px',
-              borderTop: '1px solid var(--border-color)',
-            }}
+        {selected && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl px-4 py-3" style={{ background: 'var(--bg-subtle)' }}>
+            <CategoryBadge category={selected.category} />
+            <span className="text-[14px] font-semibold" style={{ color: 'var(--text-primary)' }}>{selected.product_name}</span>
+            <span className="text-[13px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+              Normal price {formatCurrency(selected.selling_price)} · MRP {formatCurrency(selected.mrp)}
+            </span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field
+            label="Special price per unit (₹)"
+            required
+            error={errors.special_price?.message}
+            hint={diffPct != null && diffPct !== 0 ? (
+              <span style={{ color: diffPct < 0 ? 'var(--success-text)' : 'var(--warning-text)' }}>
+                {diffPct < 0 ? `${Math.abs(diffPct)}% below` : `${diffPct}% above`} the normal price
+              </span>
+            ) : undefined}
           >
-            <button
-              type="button"
-              onClick={onClose}
-              style={{ padding: '10px 20px', borderRadius: '8px', fontSize: '14px', fontWeight: 500, border: 'none', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer' }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-subtle)')}
-              onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-            >
-              Cancel
-            </button>
-            <button
-              id="assign-price-btn"
-              type="submit"
-              form="special-price-form"
-              disabled={loading}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 24px',
-                borderRadius: '8px',
-                fontSize: '14px',
-                fontWeight: 600,
-                border: 'none',
-                background: 'var(--teal-500)',
-                color: '#ffffff',
-                cursor: loading ? 'not-allowed' : 'pointer',
-                opacity: loading ? 0.7 : 1,
-              }}
-              onMouseEnter={(e) => { if (!loading) e.currentTarget.style.background = 'var(--teal-400)' }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--teal-500)' }}
-            >
-              {loading ? <><Loader2 size={14} className="animate-spin" /> Saving…</> : 'Assign Price'}
-            </button>
-          </div>
+            <TextInput type="number" inputMode="decimal" min={0} step={0.01} placeholder="e.g. 42.50" hasError={!!errors.special_price}
+              {...register('special_price', { valueAsNumber: true })} />
+          </Field>
+          <Field label="Minimum order quantity" required error={errors.moq?.message} hint={selected ? `Normal minimum: ${selected.moq || 1}` : undefined}>
+            <TextInput type="number" inputMode="numeric" min={1} step={1} placeholder="e.g. 10" hasError={!!errors.moq}
+              {...register('moq', { valueAsNumber: true })} />
+          </Field>
         </div>
-      </div>
-    </>,
-    document.body
+      </form>
+    </FormPopup>
   )
 }

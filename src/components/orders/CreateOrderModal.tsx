@@ -31,11 +31,11 @@ export type CreateOrderFormData = FormValues
 
 type CustomerOption = { id: string; business_name: string; city: string | null; state: string | null; customer_type: string }
 
-interface CreateOrderModalProps { open: boolean; onClose: () => void; onSave: (data: CreateOrderFormData) => Promise<void>; loading: boolean }
+interface CreateOrderModalProps { open: boolean; onClose: () => void; onSave: (data: CreateOrderFormData) => Promise<void>; loading: boolean; /** Pick this customer when the form opens (e.g. from a customer's profile). */ initialCustomerId?: string | null }
 
 const EMPTY: CreateOrderFormData = { customer_id: '', bill_number: '', order_date: '', total_amount: 0, logistics_company_id: '', logistics_service_id: '', courier_details: '', order_form_received: false, signed_bill_received: false }
 
-export function CreateOrderModal({ open, onClose, onSave, loading }: CreateOrderModalProps) {
+export function CreateOrderModal({ open, onClose, onSave, loading, initialCustomerId }: CreateOrderModalProps) {
   useModalA11y(open, onClose)
   const [customers, setCustomers] = useState<CustomerOption[]>([])
   const [logistics, setLogistics] = useState<LogisticsCompany[]>([])
@@ -63,13 +63,16 @@ export function CreateOrderModal({ open, onClose, onSave, loading }: CreateOrder
       ])
       if (cancelled) return
       setServices((sR.data ?? []) as LogisticsService[])
-      setCustomers((cR.data ?? []) as CustomerOption[])
+      const list = (cR.data ?? []) as CustomerOption[]
+      setCustomers(list)
       setLogistics((lR.data ?? []) as LogisticsCompany[])
+      const pre = initialCustomerId ? list.find(c => c.id === initialCustomerId) : undefined
+      if (pre) { setValue('customer_id', pre.id); setSelectedCust(pre) }
       setLoadingData(false)
     }
     load()
     return () => { cancelled = true }
-  }, [open, reset, businessId])
+  }, [open, reset, businessId, initialCustomerId, setValue])
 
   const partnerServices = services.filter(sv => sv.logistics_company_id === logisticsId)
   const formStep = stepName('order_form')
