@@ -47,9 +47,26 @@ export interface Product {
   discount_pct: number
   moq: number
   min_stock: number
+  /** Added in migration 0004; missing before it runs. */
+  pack_size?: string | null
+  hsn_code?: string | null
+  gst_pct?: number | null
+  description?: string | null
   is_active: boolean
   created_at: string
   updated_at: string
+}
+
+/** A photo of a product (product_images). Files live in the private "product-images" bucket. */
+export interface ProductImage {
+  id: string
+  business_id: string
+  product_id: string
+  storage_path: string
+  thumb_path: string | null
+  is_primary: boolean
+  sort_order: number
+  created_at: string
 }
 
 export interface Customer {

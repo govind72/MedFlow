@@ -1,5 +1,6 @@
 'use client'
 
+import { Boxes, Pill } from 'lucide-react'
 import { useLookups } from '@/contexts/LookupsContext'
 
 interface CategoryTabsProps {
@@ -9,142 +10,64 @@ interface CategoryTabsProps {
   loading: boolean
 }
 
-
-function getCount(
-  key: string,
-  counts: CategoryTabsProps['counts']
-): number {
-  if (key === 'ALL') return counts.all
-  return counts[key] ?? 0
-}
-
-function SkeletonCount() {
-  return (
-    <span
-      className="inline-block h-7 w-8 rounded"
-      style={{
-        background: 'var(--bg-subtle)',
-        animation: 'tab-shimmer 1.5s ease-in-out infinite',
-      }}
-    />
-  )
-}
-
-export function CategoryTabs({
-  activeCategory,
-  onCategoryChange,
-  counts,
-  loading,
-}: CategoryTabsProps) {
+/** Category count cards that double as the filter for the list below (same look as the Orders cards). */
+export function CategoryTabs({ activeCategory, onCategoryChange, counts, loading }: CategoryTabsProps) {
   const { activeCategories, getCategory } = useLookups()
-  // Show active categories, plus any switched-off one that still has products.
+  // Active categories, plus any switched-off one that still has products.
   const visible = [
     ...activeCategories.map((c) => c.code),
     ...Object.keys(counts).filter(
       (code) => code !== 'all' && counts[code] > 0 && !activeCategories.some((c) => c.code === code)
     ),
   ]
-  const tabs: { key: string; label: string; subtitle: string | null }[] = [
-    { key: 'ALL', label: 'All Products', subtitle: null },
+  const cards = [
+    { key: 'ALL', label: 'All products', hint: 'Show every product', color: 'var(--navy-700)', count: counts.all ?? 0, all: true },
     ...visible.map((code) => {
       const d = getCategory(code)
-      return { key: code, label: d.label, subtitle: d.subtitle || null }
+      return { key: code, label: d.label, hint: d.subtitle ? `${d.label}: ${d.subtitle}` : d.label, color: d.dot, count: counts[code] ?? 0, all: false }
     }),
   ]
+
   return (
-    <>
-      <style>{`
-        @keyframes tab-shimmer {
-          0%, 100% { opacity: 0.5; }
-          50%       { opacity: 1;   }
-        }
-      `}</style>
-
-      <div
-        className="flex gap-3 overflow-x-auto pb-1"
-        style={{ scrollbarWidth: 'none' }}
-      >
-        {tabs.map((tab) => {
-          const isActive = activeCategory === tab.key
-          const isCategoryTab = tab.key !== 'ALL'
-          const cfg = isCategoryTab ? getCategory(tab.key) : null
-          const count = getCount(tab.key, counts)
-
-          // Compute styles
-          let bg = 'var(--bg-card)'
-          let border = 'var(--border-color)'
-          let countColor = 'var(--text-primary)'
-          let labelColor = 'var(--text-muted)'
-          let subtitleColor = 'var(--text-muted)'
-
-          if (isActive) {
-            if (tab.key === 'ALL') {
-              bg = 'var(--navy-900)'
-              border = 'var(--navy-900)'
-              countColor = '#ffffff'
-              labelColor = '#ffffff'
-            } else if (cfg) {
-              bg = cfg.bg
-              border = cfg.dot
-              countColor = cfg.text
-              labelColor = cfg.text
-              subtitleColor = cfg.text
-            }
-          } else if (isCategoryTab && cfg) {
-            countColor = cfg.text + 'cc' // 80% opacity via hex alpha
-            labelColor = cfg.text + 'cc'
-          }
-
-          return (
-            <button
-              key={tab.key}
-              id={`category-tab-${tab.key.toLowerCase()}`}
-              onClick={() => onCategoryChange(tab.key)}
-              className="shrink-0 flex flex-col items-start rounded-xl transition-all duration-150"
-              style={{
-                padding: '16px 24px',
-                background: bg,
-                border: `1.5px solid ${border}`,
-                cursor: 'pointer',
-                minWidth: '110px',
-              }}
-            >
-              {/* Count */}
-              {loading ? (
-                <SkeletonCount />
-              ) : (
-                <span
-                  className="text-2xl font-bold leading-none"
-                  style={{ color: countColor }}
-                >
-                  {count}
-                </span>
-              )}
-
-              {/* Label */}
-              <span
-                className="mt-1.5 text-[13px] font-medium"
-                style={{ color: labelColor }}
-              >
-                {tab.label}
+    <div role="group" aria-label="Filter by category" className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
+      {cards.map((c) => {
+        const active = activeCategory === c.key
+        const Icon = c.all ? Boxes : Pill
+        return (
+          <button
+            key={c.key}
+            id={`category-tab-${c.key.toLowerCase()}`}
+            type="button"
+            onClick={() => onCategoryChange(c.key)}
+            aria-pressed={active}
+            title={c.hint}
+            className="relative flex flex-col gap-1 text-left min-w-0"
+            style={{
+              background: active ? `color-mix(in srgb, ${c.color} 10%, var(--bg-card))` : 'var(--bg-card)',
+              borderRadius: 16,
+              border: `1px solid ${active ? c.color : 'var(--border-color)'}`,
+              borderLeft: `3px solid ${c.color}`,
+              boxShadow: active ? `0 0 0 3px color-mix(in srgb, ${c.color} 18%, transparent)` : 'none',
+              padding: '14px 18px',
+              transition: 'all 150ms',
+            }}
+          >
+            <span className="truncate text-[11px] font-semibold uppercase" style={{ letterSpacing: '0.07em', color: active ? c.color : 'var(--text-muted)', paddingRight: 26 }}>
+              {c.label}
+            </span>
+            {loading ? (
+              <span className="block rounded-md" style={{ width: 48, height: 26, margin: '2px 0', background: 'var(--bg-subtle)' }} />
+            ) : (
+              <span className="tabular-nums" style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.1, color: c.all ? 'var(--text-primary)' : c.color }}>
+                {c.count.toLocaleString('en-IN')}
               </span>
-
-              {/* Subtitle (category tabs only) */}
-              {tab.subtitle && (
-                <span
-                  className="mt-0.5 text-[11px]"
-                  style={{
-                    color: subtitleColor,
-                    opacity: isActive ? 0.75 : 0.7,
-                  }}
-                >
-                  {tab.subtitle}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </div>
-    </>
+            )}
+            <span aria-hidden="true" style={{ position: 'absolute', right: 16, bottom: 14, color: c.color, opacity: active ? 0.7 : 0.35 }}>
+              <Icon size={20} />
+            </span>
+          </button>
+        )
+      })}
+    </div>
   )
 }

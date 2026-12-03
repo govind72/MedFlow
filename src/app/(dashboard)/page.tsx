@@ -20,7 +20,7 @@ import { RecordPaymentPicker } from '@/components/dashboard/RecordPaymentPicker'
 import { CreateOrderModal, type CreateOrderFormData } from '@/components/orders/CreateOrderModal'
 import { BillSettlementModal } from '@/components/orders/BillSettlementModal'
 import { AddEditCustomerModal, type CustomerFormData } from '@/components/customers/AddEditCustomerModal'
-import { AddEditProductModal, type ProductFormData } from '@/components/products/AddEditProductModal'
+import { AddEditProductModal, productPayload, type ProductFormData } from '@/components/products/AddEditProductModal'
 
 function greeting(date: Date) {
   const h = date.getHours()
@@ -128,7 +128,7 @@ export default function DashboardPage() {
 
   async function handleAddProduct(data: ProductFormData) {
     setSaving(true)
-    const { success, error: err } = await addProduct(data)
+    const { success, error: err } = await addProduct(productPayload(data, null))
     if (success) { toast.success('Product added'); setPopup(null) }
     else toast.error(err ?? 'Failed to add product')
     setSaving(false)

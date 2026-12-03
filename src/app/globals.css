@@ -388,3 +388,30 @@ tbody tr:hover { background-color: rgba(248, 250, 252, 0.7); }
 }
 .profile-menu-item:hover { background: var(--bg-subtle); color: var(--text-primary); }
 .profile-menu-item.is-danger:hover { background: var(--danger-bg); color: var(--danger-text); }
+
+/* Lists: row hover, record links, ghost row actions, pagination, skeletons */
+.product-row { transition: background-color 150ms; }
+.product-row:hover { background: color-mix(in srgb, var(--bg-subtle) 60%, transparent); }
+.product-link { color: var(--teal-500); }
+.product-link:hover { color: var(--teal-400); text-decoration: underline; text-underline-offset: 3px; }
+.row-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 8px; color: var(--text-muted);
+  transition: background-color 150ms, color 150ms;
+}
+.row-icon-btn:hover { background: var(--teal-50); color: var(--teal-500); }
+.row-icon-btn--danger:hover { background: var(--danger-bg); color: var(--danger-text); }
+.list-page-btn { border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-secondary); transition: background-color 150ms; }
+.list-page-btn:hover:not(:disabled) { background: var(--bg-subtle); }
+.list-page-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.skeleton { background: var(--bg-subtle); animation: skeleton-pulse 1.5s ease-in-out infinite; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+/* Product profile gallery */
+.photo-thumb { border: 2px solid transparent; transition: border-color 150ms; }
+.photo-thumb:hover { border-color: var(--border-color); }
+.photo-thumb[aria-current='true'] { border-color: var(--teal-500); }
+.photo-add { border: 1.5px dashed var(--border-color); color: var(--text-muted); transition: border-color 150ms, color 150ms, background-color 150ms; }
+.photo-add:hover { border-color: var(--teal-500); color: var(--teal-500); background: var(--teal-50); }
+.photo-add.is-dragging { border-color: var(--teal-500); color: var(--teal-500); background: var(--teal-50); }
+.product-back:hover { color: var(--teal-500) !important; }

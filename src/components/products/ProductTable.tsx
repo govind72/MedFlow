@@ -1,316 +1,152 @@
 'use client'
 
+import Link from 'next/link'
 import { PackageSearch, Pencil, Trash2 } from 'lucide-react'
 import type { Product } from '@/lib/types/database'
-import type { ProductCategory } from '@/lib/utils/format'
 import { formatCurrency, formatNumber } from '@/lib/utils/format'
 import { CategoryBadge } from './CategoryBadge'
+import { ProductThumb } from './ProductThumb'
 
 interface ProductTableProps {
   products: Product[]
   loading: boolean
+  /** product_id -> signed thumbnail link */
+  thumbs?: Record<string, string>
   onEdit: (product: Product) => void
   onDelete: (product: Product) => void
   searchQuery?: string
 }
 
-const HEADERS = [
-  'Category',
-  'Product Name',
-  'Salt',
-  'Manufacturer / Company',
-  'Cost (₹)',
-  'Selling (₹)',
-  'MRP (₹)',
-  'Disc %',
-  'MOQ',
-  'Min Stock',
-  'Actions',
+const HEADERS: { label: string; align?: 'right' }[] = [
+  { label: 'Product' },
+  { label: 'Category' },
+  { label: 'Manufacturer' },
+  { label: 'Price', align: 'right' },
+  { label: 'Margin', align: 'right' },
+  { label: 'Min. order', align: 'right' },
+  { label: 'Actions', align: 'right' },
 ]
 
-// Realistic skeleton widths per column
-const SKELETON_WIDTHS = [
-  '64px', '120px', '80px', '100px', '52px', '52px', '52px', '36px', '36px', '48px', '52px',
-]
+export const units = (n: number) => `${formatNumber(n)} ${n === 1 ? 'unit' : 'units'}`
+
+/** Margin per unit and its share of the selling price, with a colour for how healthy it is. */
+export function marginOf(p: Pick<Product, 'cost_price' | 'selling_price'>) {
+  const amount = p.selling_price - p.cost_price
+  const pct = p.selling_price > 0 ? Math.round((amount / p.selling_price) * 1000) / 10 : 0
+  const tone = amount < 0 ? 'danger' : pct < 10 ? 'warning' : 'success'
+  return { amount, pct, tone } as const
+}
 
 function SkeletonRow() {
   return (
-    <tr>
-      {SKELETON_WIDTHS.map((w, i) => (
-        <td key={i} className="px-4 py-[14px]">
-          <div
-            className="rounded"
-            style={{
-              width: w,
-              height: 14,
-              background: 'var(--bg-subtle)',
-              animation: 'prod-shimmer 1.5s ease-in-out infinite',
-              animationDelay: `${i * 0.05}s`,
-            }}
-          />
-          {i === 3 && (
-            <div
-              className="rounded mt-1.5"
-              style={{
-                width: '70px',
-                height: 11,
-                background: 'var(--bg-subtle)',
-                animation: 'prod-shimmer 1.5s ease-in-out infinite',
-                animationDelay: `${i * 0.05 + 0.1}s`,
-              }}
-            />
-          )}
-        </td>
+    <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl skeleton" style={{ width: 44, height: 44 }} />
+          <div className="grid gap-1.5"><div className="skeleton rounded" style={{ width: 150, height: 13 }} /><div className="skeleton rounded" style={{ width: 100, height: 11 }} /></div>
+        </div>
+      </td>
+      {[60, 110, 70, 60, 40, 60].map((w, i) => (
+        <td key={i} className="px-4 py-3"><div className="skeleton rounded" style={{ width: w, height: 13, marginLeft: i >= 2 ? 'auto' : undefined }} /></td>
       ))}
     </tr>
   )
 }
 
-export function ProductTable({
-  products,
-  loading,
-  onEdit,
-  onDelete,
-  searchQuery = '',
-}: ProductTableProps) {
+export function ProductTable({ products, loading, thumbs = {}, onEdit, onDelete, searchQuery = '' }: ProductTableProps) {
   const isEmpty = !loading && products.length === 0
 
   return (
-    <div
-      className="rounded-2xl overflow-hidden shadow-sm"
-      style={{
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border-color)',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-      }}
-    >
-      <style>{`
-        @keyframes prod-shimmer {
-          0%, 100% { opacity: 0.45; }
-          50%       { opacity: 0.9;  }
-        }
-      `}</style>
-
+    <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', boxShadow: '0 1px 2px rgba(15,28,46,0.04)' }}>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse" style={{ minWidth: '900px' }}>
-          {/* Header */}
+        <table className="w-full border-collapse" style={{ minWidth: 920 }}>
           <thead>
-            <tr
-              style={{
-                background: 'var(--bg-subtle)',
-                borderBottom: '1px solid var(--border-color)',
-              }}
-            >
+            <tr style={{ background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-color)' }}>
               {HEADERS.map((h) => (
-                <th
-                  key={h}
-                  className="px-4 py-3 text-left font-semibold uppercase whitespace-nowrap"
-                  style={{
-                    fontSize: '11px',
-                    color: 'var(--text-secondary)',
-                    letterSpacing: '0.05em',
-                  }}
-                >
-                  {h}
+                <th key={h.label} scope="col" className="micro-label px-4 py-3 whitespace-nowrap" style={{ textAlign: h.align ?? 'left' }}>
+                  {h.label === 'Actions' ? <span className="sr-only">Actions</span> : h.label}
                 </th>
               ))}
             </tr>
           </thead>
-
-          {/* Body */}
           <tbody>
             {loading ? (
-              <>
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <SkeletonRow key={i} />
-                ))}
-              </>
+              Array.from({ length: 6 }).map((_, i) => <SkeletonRow key={i} />)
             ) : isEmpty ? (
               <tr>
                 <td colSpan={HEADERS.length}>
-                  <div className="flex flex-col items-center justify-center py-12 gap-3">
-                    <PackageSearch size={48} style={{ color: 'var(--text-muted)' }} />
-                    <p
-                      className="text-base font-medium"
-                      style={{ color: 'var(--text-primary)' }}
-                    >
-                      No products found
-                    </p>
-                    <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-                      {searchQuery
-                        ? 'Try a different search term or clear the filter'
-                        : 'Add your first product using the button above'}
+                  <div className="flex flex-col items-center justify-center py-14 gap-2 text-center">
+                    <span className="flex items-center justify-center rounded-full" style={{ width: 64, height: 64, background: 'var(--bg-subtle)', color: 'var(--text-muted)' }}>
+                      <PackageSearch size={28} aria-hidden="true" />
+                    </span>
+                    <p className="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>No products found</p>
+                    <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                      {searchQuery ? 'Try another name, salt or company, or clear the search.' : 'Add your first product with the Add Product button.'}
                     </p>
                   </div>
                 </td>
               </tr>
             ) : (
-              products.map((product, idx) => (
-                <tr
-                  key={product.id}
-                  className="transition-colors duration-100"
-                  style={{
-                    borderBottom:
-                      idx < products.length - 1
-                        ? '1px solid var(--border-color)'
-                        : 'none',
-                    verticalAlign: 'middle',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = 'var(--bg-subtle)'
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'transparent'
-                  }}
-                >
-                  {/* Col 1: Category */}
-                  <td className="px-4 py-[14px]">
-                    <CategoryBadge category={product.category as ProductCategory} />
-                  </td>
+              products.map((p) => {
+                const m = marginOf(p)
+                const href = `/products/${p.id}`
+                return (
+                  <tr key={p.id} className="product-row" style={{ borderBottom: '1px solid var(--border-color)' }}>
+                    {/* Product: photo, name (opens the profile), salt */}
+                    <td className="px-4 py-3" style={{ maxWidth: 340 }}>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <ProductThumb url={thumbs[p.id]} category={p.category} />
+                        <div className="min-w-0">
+                          <Link href={href} className="product-link block truncate text-[14px] font-semibold" title={`Open ${p.product_name}`}>
+                            {p.product_name}
+                          </Link>
+                          <p className="truncate text-[12.5px]" style={{ color: 'var(--text-muted)' }}>
+                            {p.salt || '—'}{p.pack_size ? ` · ${p.pack_size}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
 
-                  {/* Col 2: Product Name */}
-                  <td
-                    className="px-4 py-[14px] font-medium whitespace-nowrap"
-                    style={{ fontSize: '14px', color: 'var(--text-primary)' }}
-                  >
-                    {product.product_name}
-                  </td>
+                    <td className="px-4 py-3"><CategoryBadge category={p.category} /></td>
 
-                  {/* Col 3: Salt */}
-                  <td
-                    className="px-4 py-[14px]"
-                    style={{
-                      fontSize: '13px',
-                      color: 'var(--text-secondary)',
-                      fontStyle: 'italic',
-                    }}
-                  >
-                    {product.salt ?? '—'}
-                  </td>
+                    <td className="px-4 py-3" style={{ maxWidth: 200 }}>
+                      <p className="truncate text-[13.5px]" style={{ color: 'var(--text-primary)' }}>{p.manufacturer || '—'}</p>
+                      {p.company && p.company !== p.manufacturer && (
+                        <p className="truncate text-[12px]" style={{ color: 'var(--text-muted)' }}>{p.company}</p>
+                      )}
+                    </td>
 
-                  {/* Col 4: Manufacturer / Company */}
-                  <td className="px-4 py-[14px]">
-                    <p
-                      className="font-medium"
-                      style={{ fontSize: '14px', color: 'var(--text-primary)' }}
-                    >
-                      {product.manufacturer ?? '—'}
-                    </p>
-                    <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      {product.company ?? ''}
-                    </p>
-                  </td>
+                    {/* Price: selling, then MRP and discount */}
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <p className="text-[14px] font-semibold tabular-nums" style={{ color: 'var(--text-primary)' }}>{formatCurrency(p.selling_price)}</p>
+                      <p className="text-[12px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                        MRP <span style={{ textDecoration: p.discount_pct > 0 ? 'line-through' : 'none' }}>{formatCurrency(p.mrp)}</span>
+                        {p.discount_pct > 0 && <span className="ml-1.5 font-semibold" style={{ color: 'var(--success-text)' }}>{Math.round(p.discount_pct)}% off</span>}
+                      </p>
+                    </td>
 
-                  {/* Col 5: Cost */}
-                  <td
-                    className="px-4 py-[14px] whitespace-nowrap"
-                    style={{ fontSize: '14px', color: 'var(--text-secondary)' }}
-                  >
-                    {formatCurrency(product.cost_price)}
-                  </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <p className="text-[14px] font-semibold tabular-nums" style={{ color: `var(--${m.tone}-text)` }}>{formatCurrency(m.amount)}</p>
+                      <p className="text-[12px] tabular-nums" style={{ color: 'var(--text-muted)' }}>{m.pct}% · cost {formatCurrency(p.cost_price)}</p>
+                    </td>
 
-                  {/* Col 6: Selling */}
-                  <td
-                    className="px-4 py-[14px] font-medium whitespace-nowrap"
-                    style={{ fontSize: '14px', color: 'var(--text-primary)' }}
-                  >
-                    {formatCurrency(product.selling_price)}
-                  </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums text-[13.5px]" style={{ color: 'var(--text-secondary)' }}>
+                      {formatNumber(p.moq)} <span className="text-[12px]" style={{ color: 'var(--text-muted)' }}>{p.moq === 1 ? 'unit' : 'units'}</span>
+                    </td>
 
-                  {/* Col 7: MRP */}
-                  <td
-                    className="px-4 py-[14px] whitespace-nowrap"
-                    style={{
-                      fontSize: '14px',
-                      color: 'var(--text-muted)',
-                      textDecoration: 'line-through',
-                    }}
-                  >
-                    {formatCurrency(product.mrp)}
-                  </td>
-
-                  {/* Col 8: Discount % */}
-                  <td className="px-4 py-[14px]">
-                    {product.discount_pct > 0 ? (
-                      <span
-                        className="inline-block px-2 py-0.5 rounded-full text-xs font-medium"
-                        style={{
-                          background: 'var(--success-bg)',
-                          color: 'var(--success-text)',
-                        }}
-                      >
-                        {product.discount_pct}%
-                      </span>
-                    ) : (
-                      <span style={{ color: 'var(--text-muted)', fontSize: '14px' }}>—</span>
-                    )}
-                  </td>
-
-                  {/* Col 9: MOQ */}
-                  <td className="px-4 py-[14px]">
-                    <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
-                      {formatNumber(product.moq)}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        color: 'var(--text-muted)',
-                        marginLeft: '3px',
-                      }}
-                    >
-                      units
-                    </span>
-                  </td>
-
-                  {/* Col 10: Min Stock */}
-                  <td
-                    className="px-4 py-[14px]"
-                    style={{ fontSize: '14px', color: 'var(--text-secondary)' }}
-                  >
-                    {formatNumber(product.min_stock)}
-                  </td>
-
-                  {/* Col 11: Actions */}
-                  <td className="px-4 py-[14px]">
-                    <div className="flex items-center gap-1">
-                      <button
-                        id={`edit-product-${product.id}`}
-                        onClick={() => onEdit(product)}
-                        className="flex items-center justify-center rounded-lg transition-all duration-100"
-                        style={{ padding: '8px', color: 'var(--text-muted)' }}
-                        title="Edit product"
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = 'var(--teal-50)'
-                          e.currentTarget.style.color = 'var(--teal-500)'
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background = 'transparent'
-                          e.currentTarget.style.color = 'var(--text-muted)'
-                        }}
-                      >
-                        <Pencil size={16} />
-                      </button>
-                      <button
-                        id={`delete-product-${product.id}`}
-                        onClick={() => onDelete(product)}
-                        className="flex items-center justify-center rounded-lg transition-all duration-100"
-                        style={{ padding: '8px', color: 'var(--text-muted)' }}
-                        title="Delete product"
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = 'var(--danger-bg)'
-                          e.currentTarget.style.color = 'var(--danger)'
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background = 'transparent'
-                          e.currentTarget.style.color = 'var(--text-muted)'
-                        }}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <button id={`edit-product-${p.id}`} type="button" onClick={() => onEdit(p)} className="row-icon-btn" aria-label={`Edit ${p.product_name}`} title="Edit product">
+                          <Pencil size={16} aria-hidden="true" />
+                        </button>
+                        <button id={`delete-product-${p.id}`} type="button" onClick={() => onDelete(p)} className="row-icon-btn row-icon-btn--danger" aria-label={`Delete ${p.product_name}`} title="Delete product">
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })
             )}
           </tbody>
         </table>

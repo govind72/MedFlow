@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
 import { Trash2, Tag } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
@@ -181,9 +182,9 @@ export function MedicinePricesTab({ customerId, businessId }: MedicinePricesTabP
                       <td style={{ padding: '14px 16px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <CategoryBadge category={sp.product.category} />
-                          <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)' }}>
+                          <Link href={`/products/${sp.product.id}`} className="product-link" style={{ fontSize: '14px', fontWeight: 600 }}>
                             {sp.product.product_name}
-                          </span>
+                          </Link>
                         </div>
                       </td>
 

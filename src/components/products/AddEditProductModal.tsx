@@ -9,7 +9,7 @@ import { useLookups } from '@/contexts/LookupsContext'
 import type { Product } from '@/lib/types/database'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import { formatCurrency } from '@/lib/utils/format'
-import { FormPopup, Field, TextInput, FormSection, ChoicePills } from '@/components/ui/form-popup'
+import { FormPopup, Field, TextInput, SelectInput, TextArea, FormSection, ChoicePills } from '@/components/ui/form-popup'
 
 // ── Zod schema ────────────────────────────────────────────────────────────────
 // discount_pct is NOT a user input — computed from selling_price & mrp.
@@ -31,6 +31,10 @@ const ProductFormSchema = z
       .number({ error: 'Enter a valid number' })
       .int('Must be a whole number')
       .min(0),
+    pack_size: z.string().max(60).optional().or(z.literal('')),
+    hsn_code: z.string().max(12).regex(/^[0-9]*$/, 'HSN code is digits only').optional().or(z.literal('')),
+    gst_pct: z.string().optional().or(z.literal('')),
+    description: z.string().max(1000).optional().or(z.literal('')),
   })
   .refine((d) => d.cost_price <= d.selling_price, {
     message: 'Cost price must be ≤ selling price',
@@ -43,6 +47,30 @@ const ProductFormSchema = z
 
 type FormValues = z.infer<typeof ProductFormSchema>
 export type ProductFormData = FormValues & { discount_pct: number }
+
+export const GST_RATES = ['0', '5', '12', '18', '28']
+
+const EXTRA_KEYS = ['pack_size', 'hsn_code', 'gst_pct', 'description'] as const
+
+/**
+ * Turn the form into a products row. Pack size, HSN, GST and notes (migration 0004)
+ * are only sent when they have a value or are being cleared, so saving still works
+ * on a database that doesn't have those columns yet.
+ */
+export function productPayload(data: ProductFormData, original: Product | null) {
+  const { pack_size, hsn_code, gst_pct, description, ...base } = data
+  const extras = {
+    pack_size: pack_size?.trim() || null,
+    hsn_code: hsn_code?.trim() || null,
+    gst_pct: gst_pct ? Number(gst_pct) : null,
+    description: description?.trim() || null,
+  }
+  const out: Omit<ProductFormData, typeof EXTRA_KEYS[number]> & Partial<Pick<Product, typeof EXTRA_KEYS[number]>> = { ...base }
+  for (const k of EXTRA_KEYS) {
+    if (extras[k] !== null || (original?.[k] ?? null) !== null) Object.assign(out, { [k]: extras[k] })
+  }
+  return out
+}
 
 // ── Category icon map ─────────────────────────────────────────────────────────
 const CATEGORY_ICONS: Record<string, typeof Tag> = {
@@ -72,6 +100,10 @@ const EMPTY_DEFAULTS: FormValues = {
   mrp: 0,
   moq: 1,
   min_stock: 0,
+  pack_size: '',
+  hsn_code: '',
+  gst_pct: '',
+  description: '',
 }
 
 export function AddEditProductModal({
@@ -127,6 +159,10 @@ export function AddEditProductModal({
         mrp: product.mrp,
         moq: product.moq,
         min_stock: product.min_stock,
+        pack_size: product.pack_size ?? '',
+        hsn_code: product.hsn_code ?? '',
+        gst_pct: product.gst_pct != null ? String(Number(product.gst_pct)) : '',
+        description: product.description ?? '',
       })
     } else {
       reset(EMPTY_DEFAULTS)
@@ -197,6 +233,23 @@ export function AddEditProductModal({
               </Field>
               <Field label="Company" required error={errors.company?.message}>
                 <TextInput {...register('company')} hasError={!!errors.company} />
+              </Field>
+              <Field label="Pack size" error={errors.pack_size?.message}>
+                <TextInput {...register('pack_size')} placeholder="e.g. 10 x 15 tablets" />
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="HSN code" error={errors.hsn_code?.message}>
+                  <TextInput {...register('hsn_code')} inputMode="numeric" placeholder="e.g. 3004" hasError={!!errors.hsn_code} />
+                </Field>
+                <Field label="GST">
+                  <SelectInput {...register('gst_pct')}>
+                    <option value="">Not set</option>
+                    {GST_RATES.map(r => <option key={r} value={r}>{r}%</option>)}
+                  </SelectInput>
+                </Field>
+              </div>
+              <Field label="Notes" error={errors.description?.message} className="col-span-2">
+                <TextArea rows={2} {...register('description')} placeholder="e.g. Store below 25°C. Keep away from light." />
               </Field>
             </div>
           </FormSection>
