@@ -125,3 +125,99 @@ export async function createSection(businessId: string, name: string, sortOrder:
   const { data, error } = await createClient().from('catalogue_sections').insert({ business_id: businessId, name: name.trim(), sort_order: sortOrder }).select('*').single()
   return { data: data as ListSection | null, error: error ? listError(error.message) : null }
 }
+
+// ── Export (PDF / Excel) for owners and admins ───────────────────────────────
+
+/** The product fields an export reads. Cost price and margin are deliberately not here. */
+export interface ExportProduct {
+  id: string
+  product_name: string
+  salt: string | null
+  manufacturer: string | null
+  company: string | null
+  pack_size?: string | null
+  category: string
+  /** Name of the product's medicine category (product_categories.name), or its code. */
+  category_label: string
+  mrp: number
+  selling_price: number
+  discount_pct: number
+  moq: number
+  gst_pct?: number | null
+  description?: string | null
+}
+
+export interface ExportGroup { name: string; products: ExportProduct[] }
+export interface ListExport {
+  catalogue: Catalogue
+  businessName: string
+  /** The table columns the list shows, without the photo. */
+  columns: ListField[]
+  groups: ExportGroup[]
+}
+
+/** Fields shown as numbers: right-aligned in print. */
+export const NUMERIC_FIELDS: ReadonlySet<ListField> = new Set<ListField>(['mrp', 'rate', 'discount', 'moq', 'gst'])
+
+const EXPORT_PRODUCT_COLUMNS = 'id, product_name, salt, manufacturer, company, pack_size, category, mrp, selling_price, discount_pct, moq, gst_pct, description, is_active'
+
+/** Everything needed to print or download the product list, grouped like the client sees it. */
+export async function fetchListForExport(businessId: string): Promise<{ data: ListExport | null; error: string | null }> {
+  const sb = createClient()
+  const cat = await fetchOrCreateCatalogue(businessId, false)
+  if (cat.error) return { data: null, error: cat.error }
+  if (!cat.data) return { data: null, error: 'The product list hasn’t been set up yet. Open Edit to create it.' }
+
+  const [biz, sections, items, cats] = await Promise.all([
+    sb.from('businesses').select('name').eq('id', businessId).maybeSingle(),
+    fetchSections(businessId),
+    sb.from('catalogue_items')
+      .select(`section_id, sort_order, products!inner(${EXPORT_PRODUCT_COLUMNS})`)
+      .eq('business_id', businessId)
+      .eq('products.is_active', true),
+    sb.from('product_categories').select('code, name').eq('business_id', businessId),
+  ])
+  if (sections.error) return { data: null, error: sections.error }
+  if (items.error) return { data: null, error: listError(items.error.message) }
+
+  const catName = new Map(((cats.data ?? []) as { code: string; name: string }[]).map(c => [c.code, c.name]))
+  type Row = { section_id: string | null; sort_order: number; products: Omit<ExportProduct, 'category_label'> | Omit<ExportProduct, 'category_label'>[] }
+  const rows = ((items.data ?? []) as unknown as Row[])
+    .map(r => {
+      const p = Array.isArray(r.products) ? r.products[0] : r.products
+      return p ? { section_id: r.section_id, sort_order: r.sort_order, product: { ...p, category_label: catName.get(p.category) ?? p.category } } : null
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null)
+    .sort((a, b) => a.sort_order - b.sort_order || a.product.product_name.localeCompare(b.product.product_name))
+
+  const known = new Set(sections.data.map(s => s.id))
+  const groups: ExportGroup[] = sections.data.map(s => ({ name: s.name, products: rows.filter(r => r.section_id === s.id).map(r => r.product) }))
+  groups.push({ name: 'Other products', products: rows.filter(r => !r.section_id || !known.has(r.section_id)).map(r => r.product) })
+
+  return {
+    data: {
+      catalogue: cat.data,
+      businessName: (biz.data as { name: string } | null)?.name ?? '',
+      columns: cat.data.columns.filter(c => c !== 'photo'),
+      groups: groups.filter(g => g.products.length > 0),
+    },
+    error: null,
+  }
+}
+
+/** One cell of the export. Money and minimum order come back as numbers; the rest as text. */
+export function exportValue(p: ExportProduct, field: ListField): string | number | null {
+  switch (field) {
+    case 'salt': return p.salt || null
+    case 'company': return [p.manufacturer, p.company && p.company !== p.manufacturer ? p.company : null].filter(Boolean).join(', ') || null
+    case 'pack_size': return p.pack_size || null
+    case 'category': return p.category_label || null
+    case 'mrp': return p.mrp != null ? Number(p.mrp) : null
+    case 'rate': return p.selling_price != null ? Number(p.selling_price) : null
+    case 'discount': return Number(p.discount_pct) > 0 ? `${Number(p.discount_pct)}% off MRP` : null
+    case 'moq': return p.moq != null ? Number(p.moq) : null
+    case 'gst': return p.gst_pct != null ? `${Number(p.gst_pct)}%` : null
+    case 'description': return p.description || null
+    default: return null
+  }
+}

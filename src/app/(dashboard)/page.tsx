@@ -5,22 +5,14 @@ import { useEffect, useCallback, useRef, useState } from 'react'
 import { LayoutDashboard, IndianRupee, Package, CheckCircle, TrendingUp, AlertCircle, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
-import type { DashboardSummary, OrderManagement } from '@/lib/types/database'
+import type { DashboardSummary } from '@/lib/types/database'
 import { formatCurrency } from '@/lib/utils/format'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { useOrders } from '@/hooks/useOrders'
-import { useCustomers } from '@/hooks/useCustomers'
-import { useProducts } from '@/hooks/useProducts'
 import { KpiCard } from '@/components/dashboard/KpiCard'
 import { RecentPaymentsSection } from '@/components/dashboard/RecentPaymentsSection'
-import { QuickActions, type QuickAction } from '@/components/dashboard/QuickActions'
 import { StuckPipeline } from '@/components/dashboard/StuckPipeline'
 import { AgeingCard, CollectionTargetCard, TopDuesCard } from '@/components/dashboard/MoneyCards'
-import { RecordPaymentPicker } from '@/components/dashboard/RecordPaymentPicker'
-import { CreateOrderModal, type CreateOrderFormData } from '@/components/orders/CreateOrderModal'
-import { RecordReceiptModal } from '@/components/accounts/RecordReceiptModal'
-import { AddEditCustomerModal, type CustomerFormData } from '@/components/customers/AddEditCustomerModal'
-import { AddEditProductModal, productPayload, type ProductFormData } from '@/components/products/AddEditProductModal'
 
 function greeting(date: Date) {
   const h = date.getHours()
@@ -39,7 +31,7 @@ const EMPTY_SUMMARY: DashboardSummary = {
 }
 
 export default function DashboardPage() {
-  const { businessId, userId, fullName } = useBusinessContext()
+  const { businessId, fullName } = useBusinessContext()
   const [now] = useState(() => new Date())
   const firstName = fullName.split(' ')[0]
 
@@ -48,15 +40,8 @@ export default function DashboardPage() {
   const [summaryLoading, setSummaryLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Popups
-  const [popup, setPopup] = useState<QuickAction | null>(null)
-  const [settleOrder, setSettleOrder] = useState<OrderManagement | null>(null)
-  const [saving, setSaving] = useState(false)
-
-  // Orders (pending list, create, payments) come from the same hook as the Orders page.
-  const { pendingOrders, loading: ordersLoading, fetchOrders, createOrder } = useOrders('Pending', '')
-  const { addCustomer } = useCustomers('ALL', '', '', '', { autoLoad: false })
-  const { addProduct } = useProducts('ALL', '', { autoLoad: false })
+  // Pending orders come from the same hook as the Orders page.
+  const { pendingOrders, loading: ordersLoading } = useOrders('Pending', '')
 
   const summaryLoaded = useRef(false)
   const fetchSummary = useCallback(async () => {
@@ -95,46 +80,6 @@ export default function DashboardPage() {
     return () => { clearTimeout(timer); supabase.removeChannel(channel) }
   }, [fetchSummary, businessId])
 
-  // ── Popup handlers ───────────────────────────────────────────────────────
-  async function handleCreateOrder(data: CreateOrderFormData) {
-    setSaving(true)
-    const { success, error: err } = await createOrder({
-      ...data,
-      bill_number: data.bill_number || null,
-      logistics_company_id: data.logistics_company_id || null,
-      courier_details: data.courier_details || null,
-      business_id: businessId,
-      created_by: userId,
-    })
-    if (success) { toast.success('Order created'); setPopup(null); fetchSummary() }
-    else toast.error(err ?? 'Failed to create order')
-    setSaving(false)
-  }
-
-  async function handleAddCustomer(data: CustomerFormData) {
-    setSaving(true)
-    const payload = {
-      ...data,
-      other_mobile: data.other_mobile || null,
-      email: data.email || null,
-      gst_number: data.gst_number || null,
-      drug_license_no: data.drug_license_no || null,
-    }
-    const { success, error: err } = await addCustomer(payload as Parameters<typeof addCustomer>[0])
-    if (success) { toast.success('Customer added'); setPopup(null) }
-    else toast.error(err ?? 'Failed to add customer')
-    setSaving(false)
-  }
-
-  async function handleAddProduct(data: ProductFormData) {
-    setSaving(true)
-    const { success, error: err } = await addProduct(productPayload(data, null))
-    if (success) { toast.success('Product added'); setPopup(null) }
-    else toast.error(err ?? 'Failed to add product')
-    setSaving(false)
-  }
-
-
   // ── KPIs ─────────────────────────────────────────────────────────────────
   const loading = summaryLoading
   const kpis = [
@@ -158,11 +103,6 @@ export default function DashboardPage() {
             : `${pendingOrders.length} ${pendingOrders.length === 1 ? 'order is' : 'orders are'} waiting on a step.`}
         </>}
       />
-
-      {/* ── Quick actions (open as popups) ───────────────────────── */}
-      <div className="mt-5">
-        <QuickActions onAction={setPopup} />
-      </div>
 
       {/* ── Error ────────────────────────────────────────────────── */}
       {error && (
@@ -212,23 +152,6 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* ── Popups ───────────────────────────────────────────────── */}
-      <CreateOrderModal open={popup === 'order'} onClose={() => setPopup(null)} onSave={handleCreateOrder} loading={saving} />
-      <AddEditCustomerModal open={popup === 'customer'} onClose={() => setPopup(null)} onSave={handleAddCustomer} customer={null} loading={saving} />
-      <AddEditProductModal open={popup === 'product'} onClose={() => setPopup(null)} onSave={handleAddProduct} product={null} loading={saving} />
-      <RecordPaymentPicker
-        open={popup === 'payment'}
-        onClose={() => setPopup(null)}
-        orders={pendingOrders}
-        onPick={order => { setPopup(null); setSettleOrder(order) }}
-      />
-      <RecordReceiptModal
-        open={!!settleOrder}
-        onClose={() => setSettleOrder(null)}
-        customerId={settleOrder?.customer_id ?? null}
-        focusOrderId={settleOrder?.order_id ?? null}
-        onSaved={() => { fetchOrders(); fetchSummary() }}
-      />
     </div>
   )
 }

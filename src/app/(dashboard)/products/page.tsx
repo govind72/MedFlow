@@ -17,6 +17,7 @@ import { DeleteProductDialog } from '@/components/products/DeleteProductDialog'
 import { ListPagination } from '@/components/ui/list-pagination'
 import { AddToListModal } from '@/components/catalogue/AddToListModal'
 import { useProductList } from '@/hooks/useProductList'
+import { ProductListActions } from '@/components/catalogue/ProductListActions'
 
 type SortKey = 'recent' | 'name' | 'price_desc' | 'price_asc' | 'margin_asc'
 const SORTS: { value: SortKey; label: string }[] = [
@@ -114,12 +115,13 @@ export default function ProductsPage() {
         icon={Package}
         title="Products"
         subtitle="Medicines you sell, with prices, margins and photos"
-        actions={
+        actions={<>
+          {productList.enabled && productList.businessId && <ProductListActions businessId={productList.businessId} />}
           <button id="add-product-btn" type="button" onClick={() => setAddModalOpen(true)} className="btn-primary">
             <Plus size={18} aria-hidden="true" />
             Add Product
           </button>
-        }
+        </>}
       />
 
       <div className="mt-6">

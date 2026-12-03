@@ -21,7 +21,7 @@ export function useBusinessProfile() {
  * body, signature. On screen it shows a toolbar; on paper only the page prints.
  * "Save as PDF" is the browser's print dialog with "Save as PDF" as printer.
  */
-export function PrintDocument({ title, docNo, docDate, children, loading, error, footerNote }: {
+export function PrintDocument({ title, docNo, docDate, children, loading, error, footerNote, signature = true }: {
   title: string
   docNo?: string | null
   docDate?: string | null
@@ -29,6 +29,8 @@ export function PrintDocument({ title, docNo, docDate, children, loading, error,
   loading?: boolean
   error?: string | null
   footerNote?: string
+  /** Show the "Authorised signatory" box (off for price lists). */
+  signature?: boolean
 }) {
   const biz = useBusinessProfile()
   useEffect(() => {
@@ -90,10 +92,10 @@ export function PrintDocument({ title, docNo, docDate, children, loading, error,
         {!loading && !error && (
           <footer className="mt-12 flex items-end justify-between gap-6">
             <p className="text-[10.5px] max-w-[60%]" style={{ color: '#64748b' }}>{footerNote ?? 'This is a computer-generated document.'}</p>
-            <div className="text-center">
+            {signature && <div className="text-center">
               <div className="h-12" />
               <div className="pt-1 text-[11px] font-semibold" style={{ borderTop: '1px solid #94a3b8', minWidth: 180 }}>For {biz?.name ?? ''}<br /><span className="font-normal" style={{ color: '#475569' }}>Authorised signatory</span></div>
-            </div>
+            </div>}
           </footer>
         )}
       </article>
