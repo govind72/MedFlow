@@ -13,11 +13,11 @@ export default async function DashboardLayout({
 }) {
   const supabase = await createClient()
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Verified locally from the session token where possible (see middleware).
+  const { data: claimsData } = await supabase.auth.getClaims()
+  const userId = claimsData?.claims?.sub
 
-  if (!user) {
+  if (!userId) {
     redirect('/login')
   }
 
@@ -29,7 +29,7 @@ export default async function DashboardLayout({
       role,
       business:businesses(id, name, slug, logo_url)
     `)
-    .eq('id', user.id)
+    .eq('id', userId)
     .single()
 
   // If the profile query failed (e.g. RLS blocking), sign the user out first
@@ -57,7 +57,7 @@ export default async function DashboardLayout({
     businessName: business.name as string,
     businessSlug: business.slug as string,
     logoUrl: (business.logo_url as string | null) ?? null,
-    userId: user.id,
+    userId,
     userRole: profile.role as 'owner' | 'admin' | 'staff',
     fullName: profile.full_name,
   }

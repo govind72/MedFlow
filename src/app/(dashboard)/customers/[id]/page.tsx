@@ -57,12 +57,12 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
       setLoading(true)
       const supabase = createClient()
 
-      // Fetch customer first — financial summary may not exist yet (no orders)
-      const custRes = await supabase
-        .from('customers')
-        .select('*')
-        .eq('id', id)
-        .single()
+      // Load the customer and their money summary together (the summary may
+      // not exist yet for a new customer, so it is optional).
+      const [custRes, finRes] = await Promise.all([
+        supabase.from('customers').select('*').eq('id', id).single(),
+        supabase.from('v_customer_financial_summary').select('*').eq('customer_id', id).maybeSingle(),
+      ])
 
       if (cancelled) return
 
@@ -72,13 +72,6 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
         return
       }
       setCustomer(custRes.data as Customer)
-
-      // Financial summary is optional — may not exist for new customers
-      const finRes = await supabase
-        .from('v_customer_financial_summary')
-        .select('*')
-        .eq('customer_id', id)
-        .single()
 
       if (!cancelled && !finRes.error && finRes.data) {
         setFinancial(finRes.data as CustomerFinancialSummary)

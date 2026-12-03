@@ -39,8 +39,8 @@ export function TopCustomersTable({ customers, loading }: TopCustomersTableProps
     <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-color)', boxShadow: '0 1px 2px rgba(15,23,42,0.05)', overflow: 'hidden' }}>
       {/* Header */}
       <div style={{ padding: '20px 24px 14px', borderBottom: '1px solid var(--border-color)' }}>
-        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Top Customers by Outstanding</h3>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>Customers with highest pending payments in selected period</p>
+        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Who owes you the most</h3>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>Unpaid amounts across all bills, not only this period</p>
       </div>
 
       <div style={{ overflowX: 'auto' }}>

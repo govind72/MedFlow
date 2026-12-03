@@ -82,9 +82,11 @@ export function useOrders(
   const channelRef = useRef<ReturnType<ReturnType<typeof createClient>['channel']> | null>(null)
 
   // ── Fetch ─────────────────────────────────────────────────────────────────
+  const hasLoaded = useRef(false)
   const fetchOrders = useCallback(async () => {
     await Promise.resolve()
-    setLoading(true)
+    // Show the skeleton only on the first load; later refreshes swap data in quietly.
+    if (!hasLoaded.current) setLoading(true)
     setError(null)
     const supabase = createClient()
     const [ordersRes, countsRes] = await Promise.all([
@@ -103,6 +105,7 @@ export function useOrders(
       setError(ordersRes.error.message)
     } else {
       setOrders((ordersRes.data ?? []) as OrderManagement[])
+      hasLoaded.current = true
     }
     if (!countsRes.error && countsRes.data) {
       setCounts(countsRes.data as OrdersSummaryCounts)
@@ -125,21 +128,24 @@ export function useOrders(
     Promise.resolve().then(() => {
       fetchOrders()
     })
+    // A save can fire several change events at once (order + payment + trigger).
+    // Wait for them to settle and refresh once instead of once per event.
+    let timer: ReturnType<typeof setTimeout> | undefined
     const supabase = createClient()
     const channel = supabase
-      .channel('orders-page')
+      .channel(`orders-${businessId}-${Math.random().toString(36).slice(2, 8)}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'orders', filter: `business_id=eq.${businessId}` },
         () => {
-          Promise.resolve().then(() => {
-            fetchOrders()
-          })
+          clearTimeout(timer)
+          timer = setTimeout(() => { fetchOrders() }, 400)
         }
       )
       .subscribe()
     channelRef.current = channel
     return () => {
+      clearTimeout(timer)
       supabase.removeChannel(channel)
     }
   }, [fetchOrders, businessId])
@@ -213,17 +219,14 @@ export function useOrders(
       )
       return { success: false, error: err.message }
     }
-    // Refetch to get computed is_completable
-    const supabase2 = createClient()
-    const { data: fresh } = await supabase2
-      .from('v_order_management')
-      .select('*')
-      .eq('order_id', id)
-      .single()
+    // Refetch the row (for computed is_completable) and the counts together
+    const [{ data: fresh }] = await Promise.all([
+      supabase.from('v_order_management').select('*').eq('order_id', id).single(),
+      fetchCounts(),
+    ])
     if (fresh) {
       setOrders(prev => prev.map(o => o.order_id === id ? fresh as OrderManagement : o))
     }
-    await fetchCounts()
     return { success: true }
   }, [fetchCounts])
 
@@ -272,19 +275,12 @@ export function useOrders(
       .single()
     if (payErr) return { success: false, error: payErr.message }
 
-    // Sum all payments for this order to compute the true amount_received
-    const { data: sumData } = await supabase
-      .from('payments')
-      .select('amount')
-      .eq('order_id', data.order_id)
+    // Sum all payments for this order and read its total, both at once
+    const [{ data: sumData }, { data: orderRow }] = await Promise.all([
+      supabase.from('payments').select('amount').eq('order_id', data.order_id),
+      supabase.from('orders').select('total_amount, amount_received').eq('id', data.order_id).single(),
+    ])
     const totalReceived = (sumData ?? []).reduce((acc, p) => acc + (p.amount as number), 0)
-
-    // Get the order's total_amount so we know if it's fully paid
-    const { data: orderRow } = await supabase
-      .from('orders')
-      .select('total_amount, amount_received')
-      .eq('id', data.order_id)
-      .single()
 
     if (orderRow) {
       const total = (orderRow as { total_amount: number; amount_received: number }).total_amount
@@ -303,19 +299,17 @@ export function useOrders(
       await supabase.from('orders').update(patch).eq('id', data.order_id)
     }
 
-    // Now refetch the view to get the updated is_completable and all computed fields
-    const { data: fresh } = await supabase
-      .from('v_order_management')
-      .select('*')
-      .eq('order_id', data.order_id)
-      .single()
+    // Refetch the row (computed fields) and the counts together
+    const [{ data: fresh }] = await Promise.all([
+      supabase.from('v_order_management').select('*').eq('order_id', data.order_id).single(),
+      fetchCounts(),
+    ])
 
     if (fresh) {
       setOrders(prev =>
         prev.map(o => o.order_id === data.order_id ? fresh as OrderManagement : o)
       )
     }
-    await fetchCounts()
     return { success: true }
   }, [fetchCounts])
 

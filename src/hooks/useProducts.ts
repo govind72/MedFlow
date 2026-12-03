@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useMemo, useEffect } from 'react'
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import type { Product } from '@/lib/types/database'
@@ -16,15 +16,23 @@ interface OperationResult {
   error?: string
 }
 
-export function useProducts(activeCategory: string, searchQuery: string) {
+export function useProducts(
+  activeCategory: string,
+  searchQuery: string,
+  /** Set false when only the add/edit functions are needed, to skip loading the list. */
+  options: { autoLoad?: boolean } = {}
+) {
+  const autoLoad = options.autoLoad ?? true
   const { businessId } = useBusinessContext()
   const [products, setProducts] = useState<Product[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(autoLoad)
+  const hasLoaded = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   const fetchProducts = useCallback(async () => {
     await Promise.resolve()
-    setLoading(true)
+    // Skeleton only on the first load; later refreshes swap data in quietly.
+    if (!hasLoaded.current) setLoading(true)
     setError(null)
     const supabase = createClient()
 
@@ -38,6 +46,7 @@ export function useProducts(activeCategory: string, searchQuery: string) {
     if (fetchError) {
       setError(fetchError.message)
     } else {
+      hasLoaded.current = true
       setProducts((data ?? []) as Product[])
     }
     setLoading(false)
@@ -45,10 +54,11 @@ export function useProducts(activeCategory: string, searchQuery: string) {
 
   // Initial load
   useEffect(() => {
+    if (!autoLoad) return
     Promise.resolve().then(() => {
       fetchProducts()
     })
-  }, [fetchProducts])
+  }, [fetchProducts, autoLoad])
 
   const addProduct = useCallback(
     async (data: ProductInput): Promise<OperationResult> => {
@@ -60,10 +70,10 @@ export function useProducts(activeCategory: string, searchQuery: string) {
         .single()
 
       if (insertError) return { success: false, error: insertError.message }
-      await fetchProducts()
+      if (autoLoad) await fetchProducts()
       return { success: true }
     },
-    [businessId, fetchProducts]
+    [businessId, fetchProducts, autoLoad]
   )
 
   const updateProduct = useCallback(
@@ -75,10 +85,10 @@ export function useProducts(activeCategory: string, searchQuery: string) {
         .eq('id', id)
 
       if (updateError) return { success: false, error: updateError.message }
-      await fetchProducts()
+      if (autoLoad) await fetchProducts()
       return { success: true }
     },
-    [fetchProducts]
+    [fetchProducts, autoLoad]
   )
 
   const deleteProduct = useCallback(
@@ -90,10 +100,10 @@ export function useProducts(activeCategory: string, searchQuery: string) {
         .eq('id', id)
 
       if (deleteError) return { success: false, error: deleteError.message }
-      await fetchProducts()
+      if (autoLoad) await fetchProducts()
       return { success: true }
     },
-    [fetchProducts]
+    [fetchProducts, autoLoad]
   )
 
   // ── Computed values ────────────────────────────────────────────────────

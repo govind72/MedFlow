@@ -45,8 +45,8 @@ export function PaymentStatusChart({ paid, partiallyPaid, unpaid, loading }: Pay
   return (
     <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-color)', boxShadow: '0 1px 2px rgba(15,23,42,0.05)', padding: '20px 24px' }}>
       <div style={{ marginBottom: '8px' }}>
-        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Payment Status</h3>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>Breakdown of order payment states</p>
+        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Bills by payment status</h3>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>How the bills raised in this period stand today</p>
       </div>
 
       {loading ? (

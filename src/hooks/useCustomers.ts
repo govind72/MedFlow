@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useMemo, useEffect } from 'react'
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import type { Customer } from '@/lib/types/database'
@@ -17,16 +17,21 @@ export function useCustomers(
   activeType: string,
   searchQuery: string,
   activeState: string,
-  activeDistrict: string
+  activeDistrict: string,
+  /** Set false when only the add/edit functions are needed, to skip loading the list. */
+  options: { autoLoad?: boolean } = {}
 ) {
+  const autoLoad = options.autoLoad ?? true
   const { businessId } = useBusinessContext()
   const [customers, setCustomers] = useState<Customer[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(autoLoad)
+  const hasLoaded = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   const fetchCustomers = useCallback(async () => {
     await Promise.resolve()
-    setLoading(true)
+    // Skeleton only on the first load; later refreshes swap data in quietly.
+    if (!hasLoaded.current) setLoading(true)
     setError(null)
     const supabase = createClient()
     const { data, error: fetchError } = await supabase
@@ -39,16 +44,18 @@ export function useCustomers(
     if (fetchError) {
       setError(fetchError.message)
     } else {
+      hasLoaded.current = true
       setCustomers((data ?? []) as Customer[])
     }
     setLoading(false)
   }, [businessId])
 
   useEffect(() => {
+    if (!autoLoad) return
     Promise.resolve().then(() => {
       fetchCustomers()
     })
-  }, [fetchCustomers])
+  }, [fetchCustomers, autoLoad])
 
   const addCustomer = useCallback(
     async (data: CustomerInput): Promise<OperationResult> => {
@@ -59,10 +66,10 @@ export function useCustomers(
         .select()
         .single()
       if (insertError) return { success: false, error: insertError.message }
-      await fetchCustomers()
+      if (autoLoad) await fetchCustomers()
       return { success: true }
     },
-    [businessId, fetchCustomers]
+    [businessId, fetchCustomers, autoLoad]
   )
 
   const updateCustomer = useCallback(
@@ -73,10 +80,10 @@ export function useCustomers(
         .update(data)
         .eq('id', id)
       if (updateError) return { success: false, error: updateError.message }
-      await fetchCustomers()
+      if (autoLoad) await fetchCustomers()
       return { success: true }
     },
-    [fetchCustomers]
+    [fetchCustomers, autoLoad]
   )
 
   const deleteCustomer = useCallback(
@@ -87,10 +94,10 @@ export function useCustomers(
         .update({ status: 'Inactive' })
         .eq('id', id)
       if (deleteError) return { success: false, error: deleteError.message }
-      await fetchCustomers()
+      if (autoLoad) await fetchCustomers()
       return { success: true }
     },
-    [fetchCustomers]
+    [fetchCustomers, autoLoad]
   )
 
   // ── Computed ────────────────────────────────────────────────────────────────

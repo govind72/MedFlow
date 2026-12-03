@@ -1,7 +1,7 @@
 'use client'
 
 import { PageHeader } from '@/components/layout/PageHeader'
-import { useEffect, useCallback, useState } from 'react'
+import { useEffect, useCallback, useRef, useState } from 'react'
 import { LayoutDashboard, IndianRupee, Package, CheckCircle, TrendingUp, AlertCircle, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
@@ -55,11 +55,13 @@ export default function DashboardPage() {
 
   // Orders (pending list, create, payments) come from the same hook as the Orders page.
   const { pendingOrders, loading: ordersLoading, fetchOrders, createOrder, recordPayment } = useOrders('Pending', '')
-  const { addCustomer } = useCustomers('ALL', '', '', '')
-  const { addProduct } = useProducts('ALL', '')
+  const { addCustomer } = useCustomers('ALL', '', '', '', { autoLoad: false })
+  const { addProduct } = useProducts('ALL', '', { autoLoad: false })
 
+  const summaryLoaded = useRef(false)
   const fetchSummary = useCallback(async () => {
-    setSummaryLoading(true)
+    // Skeleton only on the first load; live refreshes update the numbers in place.
+    if (!summaryLoaded.current) setSummaryLoading(true)
     setError(null)
     const supabase = createClient()
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -73,6 +75,7 @@ export default function DashboardPage() {
       toast.error('Failed to load dashboard data')
     } else {
       setSummary((summaryRes.data as DashboardSummary | null) ?? EMPTY_SUMMARY)
+      summaryLoaded.current = true
     }
     setCollectedThisMonth(((paymentsRes.data ?? []) as { amount: number }[]).reduce((s, p) => s + Number(p.amount), 0))
     setSummaryLoading(false)
@@ -80,13 +83,16 @@ export default function DashboardPage() {
 
   useEffect(() => {
     Promise.resolve().then(fetchSummary)
+    // One save can fire several events; refresh once after they settle.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const refresh = () => { clearTimeout(timer); timer = setTimeout(fetchSummary, 400) }
     const supabase = createClient()
     const channel = supabase
       .channel('dashboard-summary')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `business_id=eq.${businessId}` }, () => { Promise.resolve().then(fetchSummary) })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'payments', filter: `business_id=eq.${businessId}` }, () => { Promise.resolve().then(fetchSummary) })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `business_id=eq.${businessId}` }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'payments', filter: `business_id=eq.${businessId}` }, refresh)
       .subscribe()
-    return () => { supabase.removeChannel(channel) }
+    return () => { clearTimeout(timer); supabase.removeChannel(channel) }
   }, [fetchSummary, businessId])
 
   // ── Popup handlers ───────────────────────────────────────────────────────

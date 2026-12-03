@@ -30,9 +30,11 @@ export async function middleware(request: NextRequest) {
   // IMPORTANT: Do not add any logic between createServerClient and
   // supabase.auth.getUser(). A simple mistake could make it very hard to debug
   // issues with users being randomly logged out.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // getClaims checks the session token locally when the project uses signing keys,
+  // so most page loads skip a round trip to Supabase Auth. It still refreshes
+  // an expired session, like getUser did.
+  const { data: claimsData } = await supabase.auth.getClaims()
+  const user = claimsData?.claims ?? null
 
   const { pathname } = request.nextUrl
 

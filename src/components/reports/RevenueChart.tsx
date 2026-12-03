@@ -42,8 +42,8 @@ export function RevenueChart({ data, loading }: RevenueChartProps) {
   return (
     <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-color)', boxShadow: '0 1px 2px rgba(15,23,42,0.05)', padding: '20px 24px' }}>
       <div style={{ marginBottom: '20px' }}>
-        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Revenue Performance</h3>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>Total revenue vs received vs outstanding over time</p>
+        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Billed vs collected</h3>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>Bills raised, payments received and what is still due on those bills</p>
       </div>
 
       {loading ? (
@@ -52,7 +52,7 @@ export function RevenueChart({ data, loading }: RevenueChartProps) {
         </div>
       ) : data.length === 0 ? (
         <div style={{ height: 280, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '8px' }}>
-          <p style={{ fontSize: '15px', color: 'var(--text-muted)' }}>No data for selected period</p>
+          <p style={{ fontSize: '15px', color: 'var(--text-muted)' }}>No bills or payments in this period</p>
         </div>
       ) : (
         <ResponsiveContainer width="100%" height={280}>
@@ -91,9 +91,9 @@ export function RevenueChart({ data, loading }: RevenueChartProps) {
               iconSize={8}
               wrapperStyle={{ fontSize: '12px', paddingTop: '16px' }}
             />
-            <Area type="monotone" dataKey="revenue" name="Total Revenue" stroke="#2a78d6" strokeWidth={2.5} fill="url(#gradRevenue)" dot={false} activeDot={{ r: 5, fill: '#2a78d6' }} />
-            <Area type="monotone" dataKey="received" name="Received" stroke="#1baf7a" strokeWidth={2} fill="url(#gradReceived)" dot={false} activeDot={{ r: 5, fill: '#1baf7a' }} />
-            <Area type="monotone" dataKey="pending" name="Outstanding" stroke="#eb6834" strokeWidth={2} strokeDasharray="5 3" fill="url(#gradPending)" dot={false} activeDot={{ r: 5, fill: '#eb6834' }} />
+            <Area type="monotone" dataKey="revenue" name="Billed" stroke="#2a78d6" strokeWidth={2.5} fill="url(#gradRevenue)" dot={false} activeDot={{ r: 5, fill: '#2a78d6' }} />
+            <Area type="monotone" dataKey="received" name="Collected" stroke="#1baf7a" strokeWidth={2} fill="url(#gradReceived)" dot={false} activeDot={{ r: 5, fill: '#1baf7a' }} />
+            <Area type="monotone" dataKey="pending" name="Still due" stroke="#eb6834" strokeWidth={2} strokeDasharray="5 3" fill="url(#gradPending)" dot={false} activeDot={{ r: 5, fill: '#eb6834' }} />
           </AreaChart>
         </ResponsiveContainer>
       )}
