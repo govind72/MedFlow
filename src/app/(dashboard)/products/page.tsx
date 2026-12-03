@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Plus, Search, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { useProducts } from '@/hooks/useProducts'
-import { CATEGORY_CONFIG } from '@/lib/utils/format'
+import { useLookups } from '@/contexts/LookupsContext'
 import type { Product } from '@/lib/types/database'
 import type { ProductFormData } from '@/components/products/AddEditProductModal'
 import { CategoryTabs } from '@/components/products/CategoryTabs'
@@ -13,6 +13,7 @@ import { AddEditProductModal } from '@/components/products/AddEditProductModal'
 import { DeleteProductDialog } from '@/components/products/DeleteProductDialog'
 
 export default function ProductsPage() {
+  const { getCategory } = useLookups()
   // UI state
   const [activeCategory, setActiveCategory] = useState('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -89,8 +90,7 @@ export default function ProductsPage() {
     const n = filteredProducts.length
     const noun = n === 1 ? 'product' : 'products'
     if (activeCategory !== 'ALL') {
-      const catLabel =
-        CATEGORY_CONFIG[activeCategory as keyof typeof CATEGORY_CONFIG]?.label
+      const catLabel = getCategory(activeCategory).label
       return `${n} ${noun} in ${catLabel}`
     }
     return `${n} ${noun}`

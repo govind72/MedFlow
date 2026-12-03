@@ -5,13 +5,13 @@ import { createPortal } from 'react-dom'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { X, Loader2, Pill, Building2, Stethoscope, Heart, Warehouse, Shield } from 'lucide-react'
-import { CUSTOMER_TYPE_CONFIG } from '@/lib/utils/format'
+import { X, Loader2, Pill, Building2, Stethoscope, Heart, Warehouse, Shield, Users } from 'lucide-react'
+import { useLookups } from '@/contexts/LookupsContext'
 import type { Customer } from '@/lib/types/database'
 
 // ── Schema ────────────────────────────────────────────────────────────────────
 const CustomerFormSchema = z.object({
-  customer_type: z.enum(['Pharmacy', 'Hospital', 'Clinic', 'Rehab', 'Wholesaler', 'De-Addiction']),
+  customer_type: z.string().min(1, 'Choose a customer type'),
   business_name: z.string().min(2, 'Business name required').max(150),
   incharge: z.string().min(2, 'Incharge required').max(100),
   contact_person: z.string().min(2, 'Contact person required').max(100),
@@ -43,16 +43,14 @@ type FormValues = z.infer<typeof CustomerFormSchema>
 export type CustomerFormData = FormValues
 
 // ── Icon map ──────────────────────────────────────────────────────────────────
-const TYPE_ICONS = {
+const TYPE_ICONS: Record<string, typeof Users> = {
   Pharmacy: Pill,
   Hospital: Building2,
   Clinic: Stethoscope,
   Rehab: Heart,
   Wholesaler: Warehouse,
   'De-Addiction': Shield,
-} as const
-
-const ALL_TYPES = Object.keys(CUSTOMER_TYPE_CONFIG) as Array<keyof typeof CUSTOMER_TYPE_CONFIG>
+}
 
 // ── Shared styles ─────────────────────────────────────────────────────────────
 const labelStyle: React.CSSProperties = {
@@ -153,6 +151,12 @@ export function AddEditCustomerModal({
   loading,
 }: AddEditCustomerModalProps) {
   const isEdit = !!customer
+  const { activeCustomerTypes, getCustomerType } = useLookups()
+  // Active types, plus the customer's own type if it has been switched off.
+  const typeOptions = [
+    ...activeCustomerTypes.map((t) => t.code),
+    ...(customer && !activeCustomerTypes.some((t) => t.code === customer.customer_type) ? [customer.customer_type] : []),
+  ]
 
   const {
     register,
@@ -272,9 +276,9 @@ export function AddEditCustomerModal({
                   control={control}
                   render={({ field }) => (
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
-                      {ALL_TYPES.map((type) => {
-                        const cfg = CUSTOMER_TYPE_CONFIG[type]
-                        const Icon = TYPE_ICONS[type]
+                      {typeOptions.map((type) => {
+                        const cfg = getCustomerType(type)
+                        const Icon = TYPE_ICONS[type] ?? Users
                         const selected = field.value === type
                         return (
                           <button

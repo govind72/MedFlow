@@ -93,7 +93,8 @@ export const CATEGORY_CONFIG = {
   },
 } as const
 
-export type ProductCategory = keyof typeof CATEGORY_CONFIG
+/** A category code. Built-in codes are in CATEGORY_CONFIG; more can be added in Settings. */
+export type ProductCategory = string
 
 /**
  * Single source of truth for customer type display config.
@@ -149,7 +150,8 @@ export const CUSTOMER_TYPE_CONFIG = {
   },
 } as const
 
-export type CustomerType = keyof typeof CUSTOMER_TYPE_CONFIG
+/** A customer type code. Built-in codes are in CUSTOMER_TYPE_CONFIG; more can be added in Settings. */
+export type CustomerType = string
 
 /**
  * Format a 10-digit mobile number with a space after 5 digits.

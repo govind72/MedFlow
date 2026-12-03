@@ -6,14 +6,14 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { X, Loader2, ShieldAlert, Shield, Pill, Tag } from 'lucide-react'
-import { CATEGORY_CONFIG } from '@/lib/utils/format'
+import { useLookups } from '@/contexts/LookupsContext'
 import type { Product } from '@/lib/types/database'
 
 // ── Zod schema ────────────────────────────────────────────────────────────────
 // discount_pct is NOT a user input — computed from selling_price & mrp.
 const ProductFormSchema = z
   .object({
-    category: z.enum(['NRX', 'RX', 'SCH_H', 'OTHERS']),
+    category: z.string().min(1, 'Choose a category'),
     product_name: z.string().min(2, 'Product name required').max(100),
     salt: z.string().min(2, 'Salt / active ingredient required').max(100),
     manufacturer: z.string().min(2, 'Manufacturer required').max(100),
@@ -43,12 +43,12 @@ type FormValues = z.infer<typeof ProductFormSchema>
 export type ProductFormData = FormValues & { discount_pct: number }
 
 // ── Category icon map ─────────────────────────────────────────────────────────
-const CATEGORY_ICONS = {
+const CATEGORY_ICONS: Record<string, typeof Tag> = {
   NRX: ShieldAlert,
   RX: Shield,
   SCH_H: Pill,
   OTHERS: Tag,
-} as const
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const labelStyle: React.CSSProperties = {
@@ -129,6 +129,12 @@ export function AddEditProductModal({
   loading,
 }: AddEditProductModalProps) {
   const isEdit = !!product
+  const { activeCategories, getCategory } = useLookups()
+  // Active categories, plus the product's own category if it has been switched off.
+  const categoryOptions = [
+    ...activeCategories.map((c) => c.code),
+    ...(product && !activeCategories.some((c) => c.code === product.category) ? [product.category] : []),
+  ]
 
   const {
     register,
@@ -293,9 +299,9 @@ export function AddEditProductModal({
                   control={control}
                   render={({ field }) => (
                     <div className="grid grid-cols-2 gap-3">
-                      {(['NRX', 'RX', 'SCH_H', 'OTHERS'] as const).map((cat) => {
-                        const cfg = CATEGORY_CONFIG[cat]
-                        const Icon = CATEGORY_ICONS[cat]
+                      {categoryOptions.map((cat) => {
+                        const cfg = getCategory(cat)
+                        const Icon = CATEGORY_ICONS[cat] ?? Tag
                         const selected = field.value === cat
                         return (
                           <button

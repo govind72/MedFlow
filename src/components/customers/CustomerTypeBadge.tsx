@@ -1,4 +1,7 @@
-import { CUSTOMER_TYPE_CONFIG, type CustomerType } from '@/lib/utils/format'
+'use client'
+
+import { useLookups } from '@/contexts/LookupsContext'
+import type { CustomerType } from '@/lib/utils/format'
 
 interface CustomerTypeBadgeProps {
   type: CustomerType
@@ -6,7 +9,7 @@ interface CustomerTypeBadgeProps {
 }
 
 export function CustomerTypeBadge({ type, size = 'md' }: CustomerTypeBadgeProps) {
-  const cfg = CUSTOMER_TYPE_CONFIG[type]
+  const cfg = useLookups().getCustomerType(type)
   const fontSize = size === 'sm' ? '11px' : '12px'
   const padding = size === 'sm' ? '2px 8px' : '3px 10px'
   const dotSize = 5

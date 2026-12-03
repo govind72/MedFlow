@@ -1,7 +1,10 @@
+'use client'
+
+import { useLookups } from '@/contexts/LookupsContext'
 import { Pencil, Trash2, UserCheck, User, Phone, Mail, MapPin } from 'lucide-react'
 import type { Customer } from '@/lib/types/database'
 import type { CustomerType } from '@/lib/utils/format'
-import { CUSTOMER_TYPE_CONFIG, formatMobile, getInitials } from '@/lib/utils/format'
+import { formatMobile, getInitials } from '@/lib/utils/format'
 import { CustomerTypeBadge } from '@/components/customers/CustomerTypeBadge'
 
 interface CustomerHeaderProps {
@@ -33,7 +36,7 @@ function InfoItem({ icon, label, value }: InfoItemProps) {
 }
 
 export function CustomerHeader({ customer, onEdit, onDelete }: CustomerHeaderProps) {
-  const cfg = CUSTOMER_TYPE_CONFIG[customer.customer_type as CustomerType]
+  const cfg = useLookups().getCustomerType(customer.customer_type as CustomerType)
   const initials = getInitials(customer.business_name)
   const isActive = customer.status === 'Active'
 

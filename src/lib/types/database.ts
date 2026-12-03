@@ -35,7 +35,8 @@ export interface Profile {
 export interface Product {
   id: string
   business_id: string
-  category: 'NRX' | 'RX' | 'SCH_H' | 'OTHERS'
+  /** Code of a row in product_categories (e.g. 'NRX', 'RX', or one added in Settings) */
+  category: string
   product_name: string
   salt: string | null
   manufacturer: string | null
@@ -54,13 +55,8 @@ export interface Product {
 export interface Customer {
   id: string
   business_id: string
-  customer_type:
-    | 'Pharmacy'
-    | 'Hospital'
-    | 'Clinic'
-    | 'Rehab'
-    | 'Wholesaler'
-    | 'De-Addiction'
+  /** Code of a row in customer_types (e.g. 'Pharmacy', or one added in Settings) */
+  customer_type: string
   business_name: string
   incharge: string | null
   contact_person: string | null
@@ -92,9 +88,26 @@ export interface CustomerSpecialPrice {
 
 export interface LogisticsCompany {
   id: string
+  business_id?: string | null
   name: string
+  contact_name?: string | null
+  phone?: string | null
+  tracking_url?: string | null
+  sort_order?: number
   is_active: boolean
   created_at: string
+}
+
+/** A row of product_categories or customer_types (editable in Settings). */
+export interface LookupItem {
+  id: string
+  business_id: string
+  code: string
+  name: string
+  description: string | null
+  color: string
+  sort_order: number
+  is_active: boolean
 }
 
 export interface Order {

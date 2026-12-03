@@ -1,11 +1,14 @@
-import { CATEGORY_CONFIG, type ProductCategory } from '@/lib/utils/format'
+'use client'
+
+import { useLookups } from '@/contexts/LookupsContext'
+import type { ProductCategory } from '@/lib/utils/format'
 
 interface CategoryBadgeProps {
   category: ProductCategory
 }
 
 export function CategoryBadge({ category }: CategoryBadgeProps) {
-  const cfg = CATEGORY_CONFIG[category]
+  const cfg = useLookups().getCategory(category)
 
   return (
     <span

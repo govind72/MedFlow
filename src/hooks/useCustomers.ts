@@ -95,15 +95,9 @@ export function useCustomers(
 
   // ── Computed ────────────────────────────────────────────────────────────────
   const counts = useMemo(() => {
-    return {
-      all: customers.length,
-      Pharmacy: customers.filter((c) => c.customer_type === 'Pharmacy').length,
-      Hospital: customers.filter((c) => c.customer_type === 'Hospital').length,
-      Clinic: customers.filter((c) => c.customer_type === 'Clinic').length,
-      Rehab: customers.filter((c) => c.customer_type === 'Rehab').length,
-      Wholesaler: customers.filter((c) => c.customer_type === 'Wholesaler').length,
-      'De-Addiction': customers.filter((c) => c.customer_type === 'De-Addiction').length,
-    }
+    const result: Record<string, number> = { all: customers.length }
+    for (const c of customers) result[c.customer_type] = (result[c.customer_type] ?? 0) + 1
+    return result
   }, [customers])
 
   const states = useMemo(() => {

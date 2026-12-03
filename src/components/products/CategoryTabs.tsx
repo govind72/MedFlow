@@ -1,28 +1,21 @@
 'use client'
 
-import { CATEGORY_CONFIG } from '@/lib/utils/format'
+import { useLookups } from '@/contexts/LookupsContext'
 
 interface CategoryTabsProps {
   activeCategory: string
   onCategoryChange: (category: string) => void
-  counts: { all: number; NRX: number; RX: number; SCH_H: number; OTHERS: number }
+  counts: Record<string, number>
   loading: boolean
 }
 
-const TABS = [
-  { key: 'ALL', label: 'All Products', subtitle: null },
-  { key: 'NRX', label: CATEGORY_CONFIG.NRX.label, subtitle: CATEGORY_CONFIG.NRX.subtitle },
-  { key: 'RX', label: CATEGORY_CONFIG.RX.label, subtitle: CATEGORY_CONFIG.RX.subtitle },
-  { key: 'SCH_H', label: CATEGORY_CONFIG.SCH_H.label, subtitle: CATEGORY_CONFIG.SCH_H.subtitle },
-  { key: 'OTHERS', label: CATEGORY_CONFIG.OTHERS.label, subtitle: CATEGORY_CONFIG.OTHERS.subtitle },
-] as const
 
 function getCount(
   key: string,
   counts: CategoryTabsProps['counts']
 ): number {
   if (key === 'ALL') return counts.all
-  return counts[key as keyof typeof counts] ?? 0
+  return counts[key] ?? 0
 }
 
 function SkeletonCount() {
@@ -43,6 +36,21 @@ export function CategoryTabs({
   counts,
   loading,
 }: CategoryTabsProps) {
+  const { activeCategories, getCategory } = useLookups()
+  // Show active categories, plus any switched-off one that still has products.
+  const visible = [
+    ...activeCategories.map((c) => c.code),
+    ...Object.keys(counts).filter(
+      (code) => code !== 'all' && counts[code] > 0 && !activeCategories.some((c) => c.code === code)
+    ),
+  ]
+  const tabs: { key: string; label: string; subtitle: string | null }[] = [
+    { key: 'ALL', label: 'All Products', subtitle: null },
+    ...visible.map((code) => {
+      const d = getCategory(code)
+      return { key: code, label: d.label, subtitle: d.subtitle || null }
+    }),
+  ]
   return (
     <>
       <style>{`
@@ -56,12 +64,10 @@ export function CategoryTabs({
         className="flex gap-3 overflow-x-auto pb-1"
         style={{ scrollbarWidth: 'none' }}
       >
-        {TABS.map((tab) => {
+        {tabs.map((tab) => {
           const isActive = activeCategory === tab.key
           const isCategoryTab = tab.key !== 'ALL'
-          const cfg = isCategoryTab
-            ? CATEGORY_CONFIG[tab.key as keyof typeof CATEGORY_CONFIG]
-            : null
+          const cfg = isCategoryTab ? getCategory(tab.key) : null
           const count = getCount(tab.key, counts)
 
           // Compute styles

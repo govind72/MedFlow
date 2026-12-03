@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { BusinessProvider } from '@/contexts/BusinessContext'
+import { LookupsProvider } from '@/contexts/LookupsContext'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { NumberScrollFix } from '@/components/ui/NumberScrollFix'
 import type { BusinessContext as BusinessContextType } from '@/lib/types/database'
@@ -63,6 +64,7 @@ export default async function DashboardLayout({
 
   return (
     <BusinessProvider value={contextValue}>
+      <LookupsProvider>
       <NumberScrollFix />
       <div className="flex h-screen overflow-hidden" style={{ background: 'var(--bg-page)' }}>
         {/* Sidebar */}
@@ -76,6 +78,7 @@ export default async function DashboardLayout({
           </main>
         </div>
       </div>
+      </LookupsProvider>
     </BusinessProvider>
   )
 }

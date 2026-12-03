@@ -98,13 +98,9 @@ export function useProducts(activeCategory: string, searchQuery: string) {
 
   // ── Computed values ────────────────────────────────────────────────────
   const counts = useMemo(() => {
-    return {
-      all: products.length,
-      NRX: products.filter((p) => p.category === 'NRX').length,
-      RX: products.filter((p) => p.category === 'RX').length,
-      SCH_H: products.filter((p) => p.category === 'SCH_H').length,
-      OTHERS: products.filter((p) => p.category === 'OTHERS').length,
-    }
+    const result: Record<string, number> = { all: products.length }
+    for (const p of products) result[p.category] = (result[p.category] ?? 0) + 1
+    return result
   }, [products])
 
   const filteredProducts = useMemo(() => {
@@ -143,7 +139,7 @@ export function useProducts(activeCategory: string, searchQuery: string) {
   } as {
     products: Product[]
     filteredProducts: Product[]
-    counts: { all: number; NRX: number; RX: number; SCH_H: number; OTHERS: number }
+    counts: Record<string, number>
     loading: boolean
     error: string | null
     fetchProducts: () => Promise<void>

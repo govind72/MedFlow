@@ -2,19 +2,18 @@
 
 import {
   Pill, Building2, Stethoscope, Heart, Warehouse, Shield,
+  Users,
 } from 'lucide-react'
-import { CUSTOMER_TYPE_CONFIG, type CustomerType } from '@/lib/utils/format'
+import { useLookups } from '@/contexts/LookupsContext'
 
-const TYPE_ICONS = {
+const TYPE_ICONS: Record<string, typeof Users> = {
   Pharmacy: Pill,
   Hospital: Building2,
   Clinic: Stethoscope,
   Rehab: Heart,
   Wholesaler: Warehouse,
   'De-Addiction': Shield,
-} as const
-
-const ALL_TYPES = Object.keys(CUSTOMER_TYPE_CONFIG) as CustomerType[]
+}
 
 interface CustomerTypeTabsProps {
   activeType: string
@@ -43,6 +42,13 @@ export function CustomerTypeTabs({
   counts,
   loading,
 }: CustomerTypeTabsProps) {
+  const { activeCustomerTypes, getCustomerType } = useLookups()
+  const allTypes = [
+    ...activeCustomerTypes.map((t) => t.code),
+    ...Object.keys(counts).filter(
+      (code) => code !== 'all' && counts[code] > 0 && !activeCustomerTypes.some((t) => t.code === code)
+    ),
+  ]
   return (
     <div>
       <style>{`
@@ -99,9 +105,9 @@ export function CustomerTypeTabs({
             </button>
 
             {/* Type tabs */}
-            {ALL_TYPES.map((type) => {
-              const cfg = CUSTOMER_TYPE_CONFIG[type]
-              const Icon = TYPE_ICONS[type]
+            {allTypes.map((type) => {
+              const cfg = getCustomerType(type)
+              const Icon = TYPE_ICONS[type] ?? Users
               const isActive = activeType === type
               const count = counts[type] ?? 0
 

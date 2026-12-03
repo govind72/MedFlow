@@ -8,6 +8,7 @@ import {
   Users,
   ShoppingCart,
   BarChart3,
+  Settings,
   LogOut,
 } from 'lucide-react'
 import { useBusinessContext } from '@/contexts/BusinessContext'
@@ -27,6 +28,13 @@ const NAV_ITEMS = [
     items: [
       { href: '/orders', label: 'Orders', icon: ShoppingCart },
       { href: '/reports', label: 'Reports', icon: BarChart3 },
+    ],
+  },
+  {
+    section: 'ADMIN',
+    adminOnly: true,
+    items: [
+      { href: '/settings', label: 'Settings', icon: Settings },
     ],
   },
 ]
@@ -129,7 +137,7 @@ export function Sidebar() {
 
       {/* ── Navigation ──────────────────────────────────── */}
       <nav className="flex-1 px-3 py-4 space-y-6">
-        {NAV_ITEMS.map(({ section, items }) => (
+        {NAV_ITEMS.filter((g) => !('adminOnly' in g && g.adminOnly) || userRole === 'owner' || userRole === 'admin').map(({ section, items }) => (
           <div key={section}>
             <p
               className="px-3 mb-2 text-[10px] font-semibold tracking-widest uppercase"

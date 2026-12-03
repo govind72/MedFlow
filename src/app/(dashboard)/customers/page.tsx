@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { useCustomers } from '@/hooks/useCustomers'
-import { CUSTOMER_TYPE_CONFIG } from '@/lib/utils/format'
+import { useLookups } from '@/contexts/LookupsContext'
 import type { Customer, CustomerFinancialSummary } from '@/lib/types/database'
 import type { CustomerFormData } from '@/components/customers/AddEditCustomerModal'
 import { CustomerTypeTabs } from '@/components/customers/CustomerTypeTabs'
@@ -16,6 +16,7 @@ import { AddEditCustomerModal } from '@/components/customers/AddEditCustomerModa
 import { DeleteCustomerDialog } from '@/components/customers/DeleteCustomerDialog'
 
 export default function CustomersPage() {
+  const { getCustomerType } = useLookups()
   const router = useRouter()
   const { businessName, businessId } = useBusinessContext()
 
@@ -144,7 +145,7 @@ export default function CustomersPage() {
   const noun = n === 1 ? 'customer' : 'customers'
   let resultLabel = `${n} ${noun}`
   if (activeType !== 'ALL') {
-    resultLabel += ` — ${CUSTOMER_TYPE_CONFIG[activeType as keyof typeof CUSTOMER_TYPE_CONFIG]?.label ?? activeType}`
+    resultLabel += ` — ${getCustomerType(activeType).label}`
   }
   if (activeState) resultLabel += ` in ${activeState}`
   if (activeDistrict) resultLabel += ` (${activeDistrict})`
