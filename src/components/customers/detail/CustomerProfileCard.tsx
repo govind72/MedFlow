@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { Pencil, UserX, UserCheck, Phone, Mail, MapPin, ShoppingCart, AlertTriangle, Scale } from 'lucide-react'
+import { Pencil, UserX, UserCheck, Phone, Mail, MapPin, ShoppingCart, AlertTriangle, Scale, UserRoundCheck } from 'lucide-react'
 import type { Customer } from '@/lib/types/database'
 import { formatMobile, formatDateShort } from '@/lib/utils/format'
 import { money } from '@/lib/accounts'
@@ -30,7 +30,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
  * profile: name, status, actions, contact, address, licences and terms.
  * Money and records live in their own sections below.
  */
-export function CustomerProfileCard({ customer: c, mr, creditDays, creditLimit, isAdmin, onEdit, onToggleStatus, onTerms }: {
+export function CustomerProfileCard({ customer: c, mr, creditDays, creditLimit, isAdmin, onEdit, onToggleStatus, onTerms, onAssignMr }: {
   customer: Customer
   /** The customer's MR and the rate they earn here, when one is assigned. */
   mr: { name: string; rate: number } | null
@@ -40,6 +40,7 @@ export function CustomerProfileCard({ customer: c, mr, creditDays, creditLimit, 
   onEdit: () => void
   onToggleStatus: () => void
   onTerms: () => void
+  onAssignMr: () => void
 }) {
   const active = c.status === 'Active'
   const place = [c.city, c.district && c.district !== c.city ? c.district : null].filter(Boolean).join(', ')
@@ -132,7 +133,14 @@ export function CustomerProfileCard({ customer: c, mr, creditDays, creditLimit, 
             )}
           </div>
           <dl className="grid gap-1.5 text-[13.5px]">
-            <Item label="MR">{mr ? <>{mr.name} <span style={{ color: 'var(--text-muted)' }}>({mr.rate}%)</span></> : null}</Item>
+            <Item label="MR">
+              {mr ? <>{mr.name} <span style={{ color: 'var(--text-muted)' }}>({mr.rate}%)</span></> : <span style={{ color: 'var(--text-muted)' }}>None</span>}
+              {isAdmin && (
+                <button type="button" className="btn-outline mt-1.5" style={{ height: 32, padding: '0 10px', fontSize: 13 }} onClick={onAssignMr}>
+                  <UserRoundCheck size={14} aria-hidden="true" />{mr ? 'Change MR' : 'Assign MR'}
+                </button>
+              )}
+            </Item>
             <Item label="Credit days">{creditDays != null ? `${creditDays} days` : null}</Item>
             <Item label="Credit limit">{creditLimit ? money(creditLimit) : 'No limit'}</Item>
           </dl>

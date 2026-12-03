@@ -19,6 +19,7 @@ import { ReceiptsNotesTab } from '@/components/accounts/ReceiptsNotesTab'
 import { RecordReceiptModal } from '@/components/accounts/RecordReceiptModal'
 import { NoteModal } from '@/components/accounts/NoteModal'
 import { CreditTermsModal } from '@/components/accounts/CreditTermsModal'
+import { AssignMrModal } from '@/components/staff/AssignMrModal'
 import { type CustomerBalance, fetchCustomerBalance } from '@/lib/accounts'
 import { MedicinePricesTab } from '@/components/customers/detail/MedicinePricesTab'
 
@@ -118,6 +119,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
   const [receipt, setReceipt] = useState<{ mode: 'receipt' | 'adjust'; orderId?: string } | null>(null)
   const [note, setNote] = useState<'credit' | 'debit' | null>(null)
   const [termsOpen, setTermsOpen] = useState(false)
+  const [mrOpen, setMrOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [accountTab, setAccountTab] = useState<AccountTab>('ledger')
   const [recordTab, setRecordTab] = useState<RecordTab>('orders')
@@ -203,7 +205,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
         {back}
         {/* 1. Who they are */}
         <CustomerProfileCard customer={customer} mr={mr} creditDays={balance?.credit_days ?? null} creditLimit={balance?.credit_limit ?? null}
-          isAdmin={isAdmin} onEdit={() => setEditOpen(true)} onToggleStatus={() => setStatusOpen(true)} onTerms={() => setTermsOpen(true)} />
+          isAdmin={isAdmin} onEdit={() => setEditOpen(true)} onToggleStatus={() => setStatusOpen(true)} onTerms={() => setTermsOpen(true)} onAssignMr={() => setMrOpen(true)} />
       </div>
 
       {/* 2. Accounts: balance, receipts, notes and the ledger */}
@@ -245,6 +247,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
       <RecordReceiptModal open={!!receipt} onClose={() => setReceipt(null)} customerId={customer.id} focusOrderId={receipt?.orderId} mode={receipt?.mode} onSaved={afterMoney} />
       <NoteModal open={!!note} onClose={() => setNote(null)} type={note ?? 'credit'} customerId={customer.id} onSaved={afterMoney} />
       {isAdmin && <CreditTermsModal open={termsOpen} onClose={() => setTermsOpen(false)} customerId={customer.id} customerName={customer.business_name} balance={balance} onSaved={afterMoney} />}
+      {isAdmin && <AssignMrModal open={mrOpen} onClose={() => setMrOpen(false)} customerId={customer.id} customerName={customer.business_name} onSaved={load} />}
       <AddEditCustomerModal open={editOpen} onClose={() => setEditOpen(false)} onSave={handleUpdate} customer={customer} loading={saving} />
       <DeleteCustomerDialog
         open={statusOpen}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { BadgePercent, ChevronLeft, ChevronRight, FileSpreadsheet, HandCoins, IndianRupee, Pencil, Plus, UserRound, Users, CheckCircle2, ListChecks, Lock, Trash2, Scale } from 'lucide-react'
+import { BadgePercent, ChevronLeft, ChevronRight, FileSpreadsheet, HandCoins, IndianRupee, Pencil, Plus, UserRound, Users, CheckCircle2, ListChecks, Lock, Trash2, Scale, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { KpiCard } from '@/components/dashboard/KpiCard'
@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { StaffModal } from '@/components/staff/StaffModal'
 import { StaffPaymentModal } from '@/components/staff/StaffPaymentModal'
+import { AssignCustomersModal } from '@/components/staff/AssignCustomersModal'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { fmtDate, money, toNumbers, todayIso, round2 } from '@/lib/accounts'
@@ -36,6 +37,7 @@ export default function StaffCommissionPage() {
   const [editing, setEditing] = useState<Staff | null | undefined>(undefined)
   const [paying, setPaying] = useState<Row | null>(null)
   const [removing, setRemoving] = useState<StaffPayment | null>(null)
+  const [assigning, setAssigning] = useState<Staff | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
@@ -202,7 +204,11 @@ export default function StaffCommissionPage() {
                             {!r.staff.is_active && <span className="font-bold" style={{ color: 'var(--danger-text)' }}>· Inactive</span>}
                           </div>
                         </td>
-                        <td className="px-3 py-2.5 text-right text-[13.5px] tabular-nums">{r.customers || muted}</td>
+                        <td className="px-3 py-2.5 text-right text-[13.5px] tabular-nums">
+                          <button type="button" className="product-link tabular-nums" onClick={() => setAssigning(r.staff)} aria-label={`${r.customers} customers. Assign customers to ${r.staff.name}`}>
+                            {r.customers || 'Assign'}
+                          </button>
+                        </td>
                         <td className="px-3 py-2.5 text-right text-[13.5px] tabular-nums whitespace-nowrap">
                           {r.collected ? money(r.collected) : muted}
                           {r.bills > 0 && <div className="text-[12px]" style={{ color: 'var(--text-muted)' }}>{r.bills} {r.bills === 1 ? 'bill' : 'bills'}</div>}
@@ -223,6 +229,9 @@ export default function StaffCommissionPage() {
                             <button type="button" className="row-icon-btn" style={{ width: 32, height: 32 }} onClick={() => setSelected(on ? null : r.staff.id)}
                               aria-label={`Show collections and payments for ${r.staff.name}`} title="Collections and payments" aria-pressed={on}>
                               <ListChecks size={15} aria-hidden="true" />
+                            </button>
+                            <button type="button" className="row-icon-btn" style={{ width: 32, height: 32 }} onClick={() => setAssigning(r.staff)} aria-label={`Assign customers to ${r.staff.name}`} title="Assign customers">
+                              <UserPlus size={15} aria-hidden="true" />
                             </button>
                             <button type="button" className="row-icon-btn" style={{ width: 32, height: 32 }} onClick={() => setEditing(r.staff)} aria-label={`Edit ${r.staff.name}`} title="Edit">
                               <Pencil size={15} aria-hidden="true" />
@@ -315,6 +324,7 @@ export default function StaffCommissionPage() {
       </p>
 
       <StaffModal open={editing !== undefined} onClose={() => setEditing(undefined)} staff={editing ?? null} onSaved={load} />
+      <AssignCustomersModal open={!!assigning} onClose={() => setAssigning(null)} staff={assigning} staffNames={Object.fromEntries(staff.map(s => [s.id, s.name]))} onSaved={load} />
       <StaffPaymentModal open={!!paying} onClose={() => setPaying(null)} staff={paying?.staff ?? null} balance={round2(paying?.balance?.balance ?? 0)} onSaved={refresh} />
       <ConfirmDialog open={!!removing} onClose={() => setRemoving(null)} onConfirm={removePayment} loading={busy} icon={<Trash2 size={20} />}
         title="Remove this payment?"

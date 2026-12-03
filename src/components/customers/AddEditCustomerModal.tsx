@@ -5,10 +5,12 @@ import { useForm, Controller, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { UserPlus, UserPen, ShieldCheck, AlertTriangle } from 'lucide-react'
+import { useBusinessContext } from '@/contexts/BusinessContext'
+import { type Staff, fetchStaff } from '@/lib/staff'
 import { useLookups } from '@/contexts/LookupsContext'
 import type { Customer } from '@/lib/types/database'
 import { useModalA11y } from '@/hooks/useModalA11y'
-import { FormPopup, Field, TextInput, TextArea, FormSection, ChoicePills } from '@/components/ui/form-popup'
+import { FormPopup, Field, TextInput, TextArea, SelectInput, FormSection, ChoicePills } from '@/components/ui/form-popup'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { INDIAN_STATES } from '@/lib/data/indianStates'
 import { customerTypeIcon } from './customerTypeIcons'
@@ -32,6 +34,8 @@ const CustomerFormSchema = z.object({
   pincode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit pincode.'),
   full_address: z.string().trim().min(5, 'Enter the shop or building address.').max(300),
   status: z.enum(['Active', 'Inactive']),
+  /** The MR who looks after this customer; '' = none. */
+  assigned_staff_id: z.string(),
 })
 
 type FormValues = z.infer<typeof CustomerFormSchema>
@@ -45,6 +49,7 @@ export function customerPayload(data: CustomerFormData) {
     email: data.email || null,
     gst_number: data.gst_number || null,
     drug_license_no: data.drug_license_no || null,
+    assigned_staff_id: data.assigned_staff_id || null,
   }
 }
 
@@ -75,6 +80,7 @@ const EMPTY_DEFAULTS: FormValues = {
   pincode: '',
   full_address: '',
   status: 'Active',
+  assigned_staff_id: '',
 }
 
 function toValues(c: Customer): FormValues {
@@ -94,11 +100,22 @@ function toValues(c: Customer): FormValues {
     pincode: c.pincode ?? '',
     full_address: c.full_address ?? '',
     status: c.status,
+    assigned_staff_id: c.assigned_staff_id ?? '',
   }
 }
 
 export function AddEditCustomerModal({ open, onClose, onSave, customer, loading, existingCustomers }: AddEditCustomerModalProps) {
   const isEdit = !!customer
+  // MRs to pick from (owners and admins choose; others keep what's saved).
+  const { businessId, userRole } = useBusinessContext()
+  const isAdmin = userRole === 'owner' || userRole === 'admin'
+  const [staffList, setStaffList] = useState<Staff[]>([])
+  useEffect(() => {
+    if (!open || !isAdmin) return
+    let cancelled = false
+    fetchStaff(businessId).then(r => { if (!cancelled) setStaffList(r.data.filter(s => s.is_active || s.id === customer?.assigned_staff_id)) })
+    return () => { cancelled = true }
+  }, [open, isAdmin, businessId, customer?.assigned_staff_id])
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const { activeCustomerTypes, getCustomerType } = useLookups()
   // Active types, plus the customer's own type if it has been switched off.
@@ -266,6 +283,21 @@ export function AddEditCustomerModal({ open, onClose, onSave, customer, loading,
               Customers without a drug licence are flagged on their profile.
             </p>
           </FormSection>
+
+          {isAdmin && (
+            <FormSection title="Medical representative" className="pt-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-3 md:max-w-[calc(50%-16px)] md:grid-cols-1 lg:max-w-none lg:grid-cols-2">
+                <Field label="MR" hint={staffList.length ? 'Their bills and collections count towards this MR’s commission.' : 'Add your MRs on the Staff & Commission page first.'}>
+                  <Controller name="assigned_staff_id" control={control} render={({ field }) => (
+                    <SelectInput value={field.value} onChange={e => field.onChange(e.target.value)} onBlur={field.onBlur} disabled={!staffList.length}>
+                      <option value="">No MR</option>
+                      {staffList.map(s => <option key={s.id} value={s.id}>{s.name} ({s.commission_pct}%)</option>)}
+                    </SelectInput>
+                  )} />
+                </Field>
+              </div>
+            </FormSection>
+          )}
         </form>
       </FormPopup>
 
