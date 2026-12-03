@@ -88,6 +88,9 @@ export interface Customer {
   pincode: string | null
   full_address: string | null
   status: 'Active' | 'Inactive'
+  /** Staff and invoices migration: the MR who looks after this customer, and an own commission %. */
+  assigned_staff_id?: string | null
+  commission_pct?: number | null
   created_at: string
   updated_at: string
 }
@@ -139,6 +142,14 @@ export interface Order {
   amount_received: number
   /** Cleared by credit notes (accounts migration). */
   amount_credited?: number
+  /** GST invoice fields (staff and invoices migration). */
+  has_items?: boolean
+  taxable_amount?: number | null
+  gst_amount?: number | null
+  round_off?: number
+  is_interstate?: boolean
+  staff_id?: string | null
+  logistics_service_id?: string | null
   payment_status: 'Unpaid' | 'Partially Paid' | 'Paid'
   order_form_received: boolean
   signed_bill_received: boolean
@@ -163,6 +174,16 @@ export interface OrderItem {
   mrp: number
   discount_pct: number
   line_total: number
+  /** GST invoice lines (staff and invoices migration). */
+  hsn_code?: string | null
+  pack_size?: string | null
+  batch_no?: string | null
+  expiry_date?: string | null
+  free_qty?: number
+  gst_pct?: number
+  taxable_amount?: number | null
+  gst_amount?: number | null
+  sort_order?: number
   created_at: string
 }
 
@@ -246,6 +267,9 @@ export interface OrderManagement {
   logistics_company_name: string | null
   courier_details: string | null
   is_completable: boolean
+  /** True for GST invoices saved with medicine lines; their total comes from the lines. */
+  has_items?: boolean
+  staff_id?: string | null
   /** Added in the app from the orders table (not part of the view). */
   logistics_company_id?: string | null
   logistics_service_id?: string | null

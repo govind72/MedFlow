@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ShoppingBag, Tag, BookOpen, ListChecks, ReceiptIndianRupee, Wallet, FileMinus2, FilePlus2, ArrowRightLeft, Scale } from 'lucide-react'
+import { ArrowLeft, ShoppingBag, Tag, BookOpen, ListChecks, ReceiptIndianRupee, Wallet, FileMinus2, FilePlus2, ArrowRightLeft, Scale, FileText } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
@@ -21,6 +21,7 @@ import { RecordReceiptModal } from '@/components/accounts/RecordReceiptModal'
 import { NoteModal } from '@/components/accounts/NoteModal'
 import { CreditTermsModal } from '@/components/accounts/CreditTermsModal'
 import { type CustomerBalance, fetchCustomerBalance } from '@/lib/accounts'
+import { InvoiceModal } from '@/components/invoices/InvoiceModal'
 import { MedicinePricesTab } from '@/components/customers/detail/MedicinePricesTab'
 
 type TabKey = 'ledger' | 'due' | 'orders' | 'vouchers' | 'prices'
@@ -44,6 +45,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
   const [receipt, setReceipt] = useState<{ mode: 'receipt' | 'adjust'; orderId?: string } | null>(null)
   const [note, setNote] = useState<'credit' | 'debit' | null>(null)
   const [termsOpen, setTermsOpen] = useState(false)
+  const [invoiceOpen, setInvoiceOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<TabKey>('ledger')
   const [counts, setCounts] = useState<Partial<Record<TabKey, number>>>({})
@@ -147,6 +149,9 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
         <button type="button" className="btn-primary" onClick={() => setReceipt({ mode: 'receipt' })}>
           <Wallet size={16} aria-hidden="true" />Record Receipt
         </button>
+        <button type="button" className="btn-outline" onClick={() => setInvoiceOpen(true)}>
+          <FileText size={16} aria-hidden="true" />New Invoice
+        </button>
         <button type="button" className="btn-outline" onClick={() => setNote('credit')}>
           <FileMinus2 size={16} aria-hidden="true" />Credit Note
         </button>
@@ -160,7 +165,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
         )}
         {isAdmin && (
           <button type="button" className="btn-outline sm:ml-auto" onClick={() => setTermsOpen(true)}>
-            <Scale size={16} aria-hidden="true" />Credit Terms
+            <Scale size={16} aria-hidden="true" />Credit Terms & MR
           </button>
         )}
       </div>
@@ -212,6 +217,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
       </div>
 
       <RecordReceiptModal open={!!receipt} onClose={() => setReceipt(null)} customerId={customer.id} focusOrderId={receipt?.orderId} mode={receipt?.mode} onSaved={afterMoney} />
+      <InvoiceModal open={invoiceOpen} onClose={() => setInvoiceOpen(false)} onSaved={afterMoney} initialCustomerId={customer.id} />
       <NoteModal open={!!note} onClose={() => setNote(null)} type={note ?? 'credit'} customerId={customer.id} onSaved={afterMoney} />
       {isAdmin && <CreditTermsModal open={termsOpen} onClose={() => setTermsOpen(false)} customerId={customer.id} customerName={customer.business_name} balance={balance} onSaved={afterMoney} />}
       <AddEditCustomerModal open={editOpen} onClose={() => setEditOpen(false)} onSave={handleUpdate} customer={customer} loading={saving} />

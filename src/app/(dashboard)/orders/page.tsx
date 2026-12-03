@@ -2,7 +2,7 @@
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useEffect, useState } from 'react'
-import { Plus, ShoppingCart, CheckCircle2, Search, XCircle, ListOrdered } from 'lucide-react'
+import { Plus, FileText, ShoppingCart, CheckCircle2, Search, XCircle, ListOrdered } from 'lucide-react'
 import { toast } from 'sonner'
 import { useOpenFromQuery } from '@/hooks/useOpenFromQuery'
 import { useOrders, type OrdersTab, type PendingFilter } from '@/hooks/useOrders'
@@ -16,6 +16,7 @@ import { CreateOrderModal } from '@/components/orders/CreateOrderModal'
 import { EditOrderModal } from '@/components/orders/EditOrderModal'
 import { RecordReceiptModal } from '@/components/accounts/RecordReceiptModal'
 import { DeleteOrderDialog } from '@/components/orders/DeleteOrderDialog'
+import { InvoiceModal } from '@/components/invoices/InvoiceModal'
 
 export default function OrdersPage() {
   const { businessId, userId } = useBusinessContext()
@@ -27,17 +28,20 @@ export default function OrdersPage() {
 
   // Modal state
   const [createModalOpen, setCreateModalOpen] = useState(false)
+  const [invoiceOpen, setInvoiceOpen] = useState(false)
   // ?customer=<id> (from a customer's profile) picks that customer in the New Order form.
   const [initialCustomerId, setInitialCustomerId] = useState<string | null>(null)
   useOpenFromQuery(() => {
     const url = new URL(window.location.href)
     const cust = url.searchParams.get('customer')
-    if (cust) {
-      setInitialCustomerId(cust)
-      url.searchParams.delete('customer')
+    const invoice = url.searchParams.get('invoice') != null
+    if (cust || invoice) {
+      if (cust) setInitialCustomerId(cust)
+      url.searchParams.delete('customer'); url.searchParams.delete('invoice')
       window.history.replaceState(null, '', url.pathname + url.search)
     }
-    setCreateModalOpen(true)
+    if (invoice) setInvoiceOpen(true)
+    else setCreateModalOpen(true)
   })
   // Dashboard links can open a specific "pending on" filter, e.g. /orders?pending=delivery
   useEffect(() => {
@@ -190,10 +194,16 @@ export default function OrdersPage() {
         title="Orders"
         subtitle="Track each order from order form to payment"
         actions={
-          <button id="new-order-btn" type="button" onClick={() => setCreateModalOpen(true)} className="btn-primary">
-            <Plus size={18} aria-hidden="true" />
-            New Order
-          </button>
+          <>
+            <button id="new-order-btn" type="button" onClick={() => setCreateModalOpen(true)} className="btn-outline" title="A bill with only its total amount">
+              <Plus size={18} aria-hidden="true" />
+              Quick Bill
+            </button>
+            <button id="new-invoice-btn" type="button" onClick={() => setInvoiceOpen(true)} className="btn-primary shadow-md">
+              <FileText size={18} aria-hidden="true" />
+              New Invoice
+            </button>
+          </>
         }
       />
 
@@ -283,6 +293,12 @@ export default function OrdersPage() {
         onClose={() => { setCreateModalOpen(false); setInitialCustomerId(null) }}
         onSave={handleCreateOrder}
         loading={saving}
+        initialCustomerId={initialCustomerId}
+      />
+      <InvoiceModal
+        open={invoiceOpen}
+        onClose={() => { setInvoiceOpen(false); setInitialCustomerId(null) }}
+        onSaved={fetchOrders}
         initialCustomerId={initialCustomerId}
       />
       <EditOrderModal
