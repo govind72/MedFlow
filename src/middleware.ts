@@ -41,7 +41,10 @@ export async function middleware(request: NextRequest) {
   // Public routes accessible without authentication
   const publicRoutes = ['/login', '/reset-password']
 
-  if (!user && !publicRoutes.includes(pathname)) {
+  // Shared product lists are opened by clients without an account.
+  const isPublic = publicRoutes.includes(pathname) || pathname.startsWith('/catalogue/')
+
+  if (!user && !isPublic) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)

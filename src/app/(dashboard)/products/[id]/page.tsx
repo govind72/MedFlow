@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ClipboardList, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, ClipboardList, Pencil, Trash2, ListPlus, ListChecks } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
@@ -16,6 +16,8 @@ import { AddEditProductModal, productPayload, type ProductFormData } from '@/com
 import { DeleteProductDialog } from '@/components/products/DeleteProductDialog'
 import { ProductGallery } from '@/components/products/detail/ProductGallery'
 import { SpecialPricesCard, type SpecialPriceRow } from '@/components/products/detail/SpecialPricesCard'
+import { AddToListModal } from '@/components/catalogue/AddToListModal'
+import { useProductList } from '@/hooks/useProductList'
 
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'success' | 'warning' | 'danger' }) {
   return (
@@ -47,6 +49,8 @@ export default function ProductProfilePage({ params }: { params: Promise<{ id: s
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const productList = useProductList()
+  const [listing, setListing] = useState(false)
 
   const loadProduct = useCallback(async () => {
     const { data, error } = await createClient().from('products').select('*').eq('id', id).eq('business_id', businessId).maybeSingle()
@@ -145,7 +149,15 @@ export default function ProductProfilePage({ params }: { params: Promise<{ id: s
                 {[product.manufacturer, product.company && product.company !== product.manufacturer ? product.company : null, product.pack_size].filter(Boolean).join(' · ') || '—'}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {productList.enabled && (productList.listedIds.has(product.id) ? (
+                <button type="button" className="btn-outline" onClick={() => productList.remove(product)} aria-label={`In the product list under ${productList.sectionName(product.id)}. Take it out`}
+                  title="Take out of the product list" style={{ color: 'var(--teal-500)', borderColor: 'var(--teal-500)' }}>
+                  <ListChecks size={16} aria-hidden="true" />In product list
+                </button>
+              ) : (
+                <button type="button" className="btn-outline" onClick={() => setListing(true)}><ListPlus size={16} aria-hidden="true" />Add to product list</button>
+              ))}
               <button type="button" className="btn-outline" onClick={() => setEditOpen(true)}><Pencil size={16} aria-hidden="true" />Edit Product</button>
               <button type="button" className="row-icon-btn row-icon-btn--danger" style={{ width: 40, height: 40, border: '1px solid var(--border-color)' }}
                 onClick={() => setDeleteOpen(true)} aria-label={`Delete ${product.product_name}`} title="Delete product">
@@ -206,6 +218,10 @@ export default function ProductProfilePage({ params }: { params: Promise<{ id: s
       </div>
 
       <AddEditProductModal open={editOpen} onClose={() => setEditOpen(false)} onSave={handleSave} product={product} loading={saving} />
+      {productList.enabled && (
+        <AddToListModal open={listing} onClose={() => setListing(false)} businessId={productList.businessId} products={[]} listedIds={productList.listedIds}
+          sections={productList.sections} preset={[product]} onSaved={productList.refresh} />
+      )}
       <DeleteProductDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} onConfirm={handleDelete} productName={product.product_name} loading={saving} />
     </div>
   )

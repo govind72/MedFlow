@@ -15,6 +15,8 @@ import { ProductTable, marginOf } from '@/components/products/ProductTable'
 import { AddEditProductModal } from '@/components/products/AddEditProductModal'
 import { DeleteProductDialog } from '@/components/products/DeleteProductDialog'
 import { ListPagination } from '@/components/ui/list-pagination'
+import { AddToListModal } from '@/components/catalogue/AddToListModal'
+import { useProductList } from '@/hooks/useProductList'
 
 type SortKey = 'recent' | 'name' | 'price_desc' | 'price_asc' | 'margin_asc'
 const SORTS: { value: SortKey; label: string }[] = [
@@ -38,6 +40,8 @@ export default function ProductsPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [saving, setSaving] = useState(false)
+  const productList = useProductList()
+  const [listing, setListing] = useState<Product | null>(null)
 
   const { filteredProducts, counts, loading, addProduct, updateProduct, deleteProduct } = useProducts(activeCategory, searchQuery)
 
@@ -158,6 +162,8 @@ export default function ProductsPage() {
           onEdit={(p) => { setSelectedProduct(p); setEditModalOpen(true) }}
           onDelete={(p) => { setSelectedProduct(p); setDeleteDialogOpen(true) }}
           searchQuery={searchQuery}
+          listedIds={productList.listedIds}
+          onToggleList={productList.enabled ? (p) => { if (productList.listedIds.has(p.id)) productList.remove(p); else setListing(p) } : undefined}
         />
         {!loading && (
           <ListPagination page={current} pageSize={pageSize} total={sorted.length} noun={sorted.length === 1 ? 'product' : 'products'}
@@ -165,6 +171,10 @@ export default function ProductsPage() {
         )}
       </div>
 
+      {productList.enabled && (
+        <AddToListModal open={!!listing} onClose={() => setListing(null)} businessId={productList.businessId} products={[]} listedIds={productList.listedIds}
+          sections={productList.sections} preset={listing ? [listing] : undefined} onSaved={productList.refresh} />
+      )}
       <AddEditProductModal open={addModalOpen} onClose={() => setAddModalOpen(false)} onSave={handleAddProduct} product={null} loading={saving} />
       <AddEditProductModal
         open={editModalOpen}

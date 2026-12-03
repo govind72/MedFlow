@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { PackageSearch, Pencil, Trash2 } from 'lucide-react'
+import { PackageSearch, Pencil, Trash2, ListPlus, ListChecks } from 'lucide-react'
 import type { Product } from '@/lib/types/database'
 import { formatCurrency, formatNumber } from '@/lib/utils/format'
 import { CategoryBadge } from './CategoryBadge'
@@ -14,6 +14,9 @@ interface ProductTableProps {
   thumbs?: Record<string, string>
   onEdit: (product: Product) => void
   onDelete: (product: Product) => void
+  /** Products in the shared product list; with onToggleList, each row gets an add / remove button. */
+  listedIds?: Set<string>
+  onToggleList?: (product: Product) => void
   searchQuery?: string
 }
 
@@ -53,7 +56,7 @@ function SkeletonRow() {
   )
 }
 
-export function ProductTable({ products, loading, thumbs = {}, onEdit, onDelete, searchQuery = '' }: ProductTableProps) {
+export function ProductTable({ products, loading, thumbs = {}, onEdit, onDelete, searchQuery = '', listedIds, onToggleList }: ProductTableProps) {
   const isEmpty = !loading && products.length === 0
 
   return (
@@ -136,6 +139,17 @@ export function ProductTable({ products, loading, thumbs = {}, onEdit, onDelete,
 
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
+                        {onToggleList && (() => {
+                          const on = !!listedIds?.has(p.id)
+                          return (
+                            <button type="button" onClick={() => onToggleList(p)} className="row-icon-btn" aria-pressed={on}
+                              aria-label={on ? `${p.product_name} is in the product list. Take it out` : `Add ${p.product_name} to the product list`}
+                              title={on ? 'In the product list (click to take out)' : 'Add to product list'}
+                              style={on ? { background: 'var(--teal-50)', color: 'var(--teal-500)' } : undefined}>
+                              {on ? <ListChecks size={16} aria-hidden="true" /> : <ListPlus size={16} aria-hidden="true" />}
+                            </button>
+                          )
+                        })()}
                         <button id={`edit-product-${p.id}`} type="button" onClick={() => onEdit(p)} className="row-icon-btn" aria-label={`Edit ${p.product_name}`} title="Edit product">
                           <Pencil size={16} aria-hidden="true" />
                         </button>
