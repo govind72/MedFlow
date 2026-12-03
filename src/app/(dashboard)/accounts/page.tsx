@@ -36,7 +36,7 @@ export default function AccountsPage() {
   const [rows, setRows] = useState<Voucher[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [period, setPeriod] = useState<Period>('month')
+  const [period, setPeriod] = useState<Period>('fy')
   const [kind, setKind] = useState<Kind>('all')
   const [showCancelled, setShowCancelled] = useState(false)
   const [q, setQ] = useState('')
@@ -136,7 +136,10 @@ export default function AccountsPage() {
 
       <ListCard icon={ReceiptIndianRupee} title="Day book" count={`${filtered.length} ${filtered.length === 1 ? 'entry' : 'entries'}${range.from ? ` · ${fmtDate(range.from)} – ${fmtDate(range.to)}` : ''}`}>
         {loading ? <div className="grid gap-2 p-5">{[0, 1, 2, 3].map(i => <div key={i} className="skeleton rounded-lg" style={{ height: 44 }} />)}</div>
-          : filtered.length === 0 ? <EmptyState icon={ReceiptIndianRupee} title="Nothing here yet" description="Receipts and notes you record will show here." action={<button type="button" className="btn-primary" onClick={() => setReceiptOpen(true)}><Wallet size={16} aria-hidden="true" />Record Receipt</button>} />
+          : filtered.length === 0 ? (period !== 'all' || q || kind !== 'all'
+            ? <EmptyState icon={ReceiptIndianRupee} title="Nothing in this view" description="Older receipts and notes may be outside the period or filter you picked."
+                action={<button type="button" className="btn-outline" onClick={() => { setPeriod('all'); setKind('all'); setQ(''); setPage(1) }}>Show all time</button>} />
+            : <EmptyState icon={ReceiptIndianRupee} title="Nothing here yet" description="Receipts and notes you record will show here." action={<button type="button" className="btn-primary" onClick={() => setReceiptOpen(true)}><Wallet size={16} aria-hidden="true" />Record Receipt</button>} />)
           : <VoucherTable rows={shown} showCustomer onCancel={isAdmin ? setCancelling : undefined} />}
       </ListCard>
       <ListPagination page={page} pageSize={pageSize} total={filtered.length} noun="entries" onPage={setPage} onPageSize={s => { setPageSize(s); setPage(1) }} />
