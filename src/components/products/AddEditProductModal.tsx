@@ -1,14 +1,15 @@
 'use client'
 
 import { useEffect, useMemo } from 'react'
-import { createPortal } from 'react-dom'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { X, Loader2, ShieldAlert, Shield, Pill, Tag } from 'lucide-react'
+import { PackagePlus, PackageCheck, ShieldAlert, Shield, Pill, Tag } from 'lucide-react'
 import { useLookups } from '@/contexts/LookupsContext'
 import type { Product } from '@/lib/types/database'
 import { useModalA11y } from '@/hooks/useModalA11y'
+import { formatCurrency } from '@/lib/utils/format'
+import { FormPopup, Field, TextInput, FormSection, ChoicePills } from '@/components/ui/form-popup'
 
 // ── Zod schema ────────────────────────────────────────────────────────────────
 // discount_pct is NOT a user input — computed from selling_price & mrp.
@@ -49,55 +50,6 @@ const CATEGORY_ICONS: Record<string, typeof Tag> = {
   RX: Shield,
   SCH_H: Pill,
   OTHERS: Tag,
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: '11px',
-  fontWeight: 600,
-  color: 'var(--text-secondary)',
-  letterSpacing: '0.05em',
-  marginBottom: '4px',
-  textTransform: 'uppercase' as const,
-}
-
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null
-  return (
-    <p style={{ fontSize: '12px', color: 'var(--danger)', marginTop: '4px' }}>
-      {message}
-    </p>
-  )
-}
-
-function FormInput({
-  hasError,
-  ...props
-}: React.InputHTMLAttributes<HTMLInputElement> & { hasError?: boolean }) {
-  return (
-    <input
-      className="w-full outline-none transition-all"
-      style={{
-        border: `1.5px solid ${hasError ? 'var(--danger)' : 'var(--border-color)'}`,
-        borderRadius: '8px',
-        padding: '10px 14px',
-        fontSize: '14px',
-        color: 'var(--text-primary)',
-        background: 'var(--bg-card)',
-        boxShadow: hasError ? '0 0 0 3px rgba(239,68,68,0.1)' : 'none',
-      }}
-      onFocus={(e) => {
-        e.currentTarget.style.borderColor = hasError ? 'var(--danger)' : 'var(--teal-500)'
-        if (!hasError) e.currentTarget.style.boxShadow = '0 0 0 3px rgba(14,165,160,0.1)'
-      }}
-      onBlur={(e) => {
-        e.currentTarget.style.borderColor = hasError ? 'var(--danger)' : 'var(--border-color)'
-        e.currentTarget.style.boxShadow = hasError ? '0 0 0 3px rgba(239,68,68,0.1)' : 'none'
-      }}
-      {...props}
-    />
-  )
 }
 
 // ── Props ─────────────────────────────────────────────────────────────────────
@@ -185,315 +137,101 @@ export function AddEditProductModal({
     return onSave({ ...formData, discount_pct: computedDiscount })
   }
 
-  const sectionLabel = (text: string, color = 'var(--text-secondary)') => (
-    <p
-      style={{
-        fontSize: '11px',
-        fontWeight: 600,
-        color,
-        letterSpacing: '0.08em',
-        textTransform: 'uppercase',
-        marginBottom: '12px',
-      }}
-    >
-      {text}
-    </p>
+  const costPrice = Number(watch('cost_price')) || 0
+  const sp = Number(sellingPrice) || 0
+  const margin = sp - costPrice
+  const marginPct = sp > 0 ? Math.round((margin / sp) * 1000) / 10 : 0
+
+  const money = (name: 'cost_price' | 'selling_price' | 'mrp', label: string) => (
+    <Field label={label} required error={errors[name]?.message}>
+      <div className="relative">
+        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm" style={{ color: 'var(--text-muted)' }}>₹</span>
+        <TextInput type="number" min={0} step={0.01} hasError={!!errors[name]} style={{ paddingLeft: 26 }} {...register(name, { valueAsNumber: true })} />
+      </div>
+    </Field>
   )
 
-  // ── Render: plain createPortal — no Radix Dialog, no scroll-lock ──────────
-  if (!open) return null
-
-  return createPortal(
-    <>
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 49,
-          background: 'rgba(0,0,0,0.35)',
-        }}
-      />
-
-      {/* Right-side drawer */}
-      <div
-        style={{
-          position: 'fixed',
-          top: 0,
-          right: 0,
-          bottom: 0,
-          zIndex: 50,
-          width: '520px',
-          maxWidth: '100vw',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          background: 'var(--bg-card)',
-          boxShadow: '-8px 0 40px rgba(0,0,0,0.18)',
-        }}
-      >
-        {/* ── FIXED HEADER ───────────────────────────────── */}
-        <div
-          style={{
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            padding: '20px 24px',
-            background: 'linear-gradient(135deg, var(--teal-500) 0%, var(--teal-400) 100%)',
-          }}
-        >
-          <div>
-            <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#ffffff', margin: 0 }}>
-              {isEdit ? 'Edit Product' : 'Add New Product'}
-            </h2>
-            <p style={{ color: 'rgba(255,255,255,0.80)', fontSize: '13px', marginTop: '2px', marginBottom: 0 }}>
-              Fill in the product details below
-            </p>
-          </div>
-          <button
-            id="modal-close-btn"
-            type="button"
-            onClick={onClose}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 32,
-              height: 32,
-              borderRadius: '8px',
-              border: 'none',
-              background: 'transparent',
-              cursor: 'pointer',
-              color: 'rgba(255,255,255,0.85)',
-              flexShrink: 0,
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.15)')}
-            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-          >
-            <X size={18} />
-          </button>
+  return (
+    <FormPopup
+      open={open}
+      onClose={onClose}
+      title={isEdit ? 'Edit product' : 'Add product'}
+      subtitle={isEdit ? product?.product_name : 'Medicine details, pricing and stock levels'}
+      icon={isEdit ? <PackageCheck size={20} /> : <PackagePlus size={20} />}
+      width={920}
+      formId="product-form"
+      submitLabel={isEdit ? 'Save changes' : 'Add product'}
+      submittingLabel="Saving…"
+      loading={loading}
+      footerNote="Discount is worked out from selling price and MRP"
+    >
+      <form id="product-form" noValidate onSubmit={handleSubmit(onSubmit)} className="grid gap-5">
+        <div>
+          <span className="block mb-2 text-[12.5px] font-medium" style={{ color: 'var(--text-secondary)' }}>Category <span style={{ color: 'var(--danger)' }}>*</span></span>
+          <Controller name="category" control={control} render={({ field }) => (
+            <ChoicePills
+              label="Category"
+              value={field.value}
+              onChange={field.onChange}
+              options={categoryOptions.map((cat) => {
+                const cfg = getCategory(cat)
+                const Icon = CATEGORY_ICONS[cat] ?? Tag
+                return { value: cat, label: cfg.label, color: cfg.dot, bg: cfg.bg, text: cfg.text, icon: <Icon size={14} aria-hidden="true" /> }
+              })}
+            />
+          )} />
+          {errors.category && <span role="alert" className="block mt-1 text-[12px]" style={{ color: 'var(--danger)' }}>{errors.category.message}</span>}
         </div>
 
-        {/* ── SCROLLABLE BODY ─────────────────────────────── */}
-        {/*
-          Using inline style overflow-y:scroll (not auto) to guarantee
-          the scrollable region is always active regardless of content height.
-          flex:1 + minHeight:0 ensures this div fills remaining space.
-        */}
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            overflowY: 'scroll',
-            overflowX: 'hidden',
-          }}
-        >
-          <form id="product-form" onSubmit={handleSubmit(onSubmit)}>
-            <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-
-              {/* SECTION 1 — Category */}
-              <div>
-                {sectionLabel('Category')}
-                <Controller
-                  name="category"
-                  control={control}
-                  render={({ field }) => (
-                    <div className="grid grid-cols-2 gap-3">
-                      {categoryOptions.map((cat) => {
-                        const cfg = getCategory(cat)
-                        const Icon = CATEGORY_ICONS[cat] ?? Tag
-                        const selected = field.value === cat
-                        return (
-                          <button
-                            key={cat}
-                            type="button"
-                            onClick={() => field.onChange(cat)}
-                            className="flex items-center gap-3 rounded-xl text-left transition-all duration-150"
-                            style={{
-                              padding: '14px 16px',
-                              border: `1.5px solid ${selected ? cfg.dot : 'var(--border-color)'}`,
-                              background: selected ? cfg.bg : 'var(--bg-subtle)',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <Icon
-                              size={20}
-                              style={{ color: selected ? cfg.text : 'var(--text-muted)', flexShrink: 0 }}
-                            />
-                            <div>
-                              <p className="text-sm font-semibold" style={{ color: selected ? cfg.text : 'var(--text-primary)' }}>
-                                {cfg.label}
-                              </p>
-                              <p className="text-xs" style={{ color: selected ? cfg.text : 'var(--text-muted)' }}>
-                                {cfg.subtitle}
-                              </p>
-                            </div>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  )}
-                />
-                <FieldError message={errors.category?.message} />
-              </div>
-
-              {/* SECTION 2 — Product Details */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {sectionLabel('Product Details')}
-
-                <div>
-                  <label style={labelStyle}>Product Name *</label>
-                  <FormInput {...register('product_name')} placeholder="e.g. Paracetamol 500mg" hasError={!!errors.product_name} />
-                  <FieldError message={errors.product_name?.message} />
-                </div>
-
-                <div>
-                  <label style={labelStyle}>Salt (Active Ingredient) *</label>
-                  <FormInput {...register('salt')} placeholder="e.g. Paracetamol" hasError={!!errors.salt} />
-                  <FieldError message={errors.salt?.message} />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label style={labelStyle}>Manufacturer *</label>
-                    <FormInput {...register('manufacturer')} placeholder="e.g. Cipla" hasError={!!errors.manufacturer} />
-                    <FieldError message={errors.manufacturer?.message} />
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Company *</label>
-                    <FormInput {...register('company')} placeholder="e.g. Cipla Ltd." hasError={!!errors.company} />
-                    <FieldError message={errors.company?.message} />
-                  </div>
-                </div>
-              </div>
-
-              {/* SECTION 3 — Pricing */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {sectionLabel('Pricing', 'var(--teal-500)')}
-
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <label style={labelStyle}>Cost Price (₹) *</label>
-                    <FormInput type="number" min={0} step={0.01} hasError={!!errors.cost_price} {...register('cost_price', { valueAsNumber: true })} />
-                    <FieldError message={errors.cost_price?.message} />
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Selling Price (₹) *</label>
-                    <FormInput type="number" min={0} step={0.01} hasError={!!errors.selling_price} {...register('selling_price', { valueAsNumber: true })} />
-                    <FieldError message={errors.selling_price?.message} />
-                  </div>
-                  <div>
-                    <label style={labelStyle}>MRP (₹) *</label>
-                    <FormInput type="number" min={0} step={0.01} hasError={!!errors.mrp} {...register('mrp', { valueAsNumber: true })} />
-                    <FieldError message={errors.mrp?.message} />
-                  </div>
-                </div>
-
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                  Cost ≤ Selling ≤ MRP
-                </p>
-              </div>
-
-              {/* SECTION 4 — Stock & Ordering */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {sectionLabel('Stock & Ordering', 'var(--teal-500)')}
-
-                <div className="grid grid-cols-3 gap-4">
-                  {/* Auto-computed Discount — READ-ONLY */}
-                  <div>
-                    <label style={labelStyle}>Discount (%)</label>
-                    <div
-                      style={{
-                        border: '1.5px solid var(--border-color)',
-                        borderRadius: '8px',
-                        padding: '10px 14px',
-                        background: 'var(--bg-subtle)',
-                        fontSize: '14px',
-                        color: computedDiscount > 0 ? 'var(--success-text)' : 'var(--text-muted)',
-                        fontWeight: computedDiscount > 0 ? '600' : '400',
-                        cursor: 'not-allowed',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                      }}
-                    >
-                      <span>{computedDiscount > 0 ? `${computedDiscount}%` : '0%'}</span>
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Auto</span>
-                    </div>
-                    <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                      Calculated from MRP &amp; Selling Price
-                    </p>
-                  </div>
-
-                  {/* MOQ */}
-                  <div>
-                    <label style={labelStyle}>MOQ *</label>
-                    <FormInput type="number" min={1} placeholder="Min. order quantity" hasError={!!errors.moq} {...register('moq', { valueAsNumber: true })} />
-                    <FieldError message={errors.moq?.message} />
-                  </div>
-
-                  {/* Min Stock */}
-                  <div>
-                    <label style={labelStyle}>Min Stock</label>
-                    <FormInput type="number" min={0} placeholder="Alert threshold" hasError={!!errors.min_stock} {...register('min_stock', { valueAsNumber: true })} />
-                    <FieldError message={errors.min_stock?.message} />
-                  </div>
-                </div>
-              </div>
-
+        <div className="grid gap-x-8 gap-y-5 md:grid-cols-2" style={{ borderTop: '1px solid var(--border-color)', paddingTop: 18 }}>
+          <FormSection title="Medicine">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+              <Field label="Product name" required error={errors.product_name?.message} className="col-span-2">
+                <TextInput {...register('product_name')} placeholder="e.g. Paracetamol 650" hasError={!!errors.product_name} />
+              </Field>
+              <Field label="Salt / active ingredient" required error={errors.salt?.message} className="col-span-2">
+                <TextInput {...register('salt')} placeholder="e.g. Paracetamol IP 650 mg" hasError={!!errors.salt} />
+              </Field>
+              <Field label="Manufacturer" required error={errors.manufacturer?.message}>
+                <TextInput {...register('manufacturer')} hasError={!!errors.manufacturer} />
+              </Field>
+              <Field label="Company" required error={errors.company?.message}>
+                <TextInput {...register('company')} hasError={!!errors.company} />
+              </Field>
             </div>
-          </form>
-        </div>
+          </FormSection>
 
-        {/* ── FIXED FOOTER ───────────────────────────────── */}
-        <div
-          style={{
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '16px 24px',
-            borderTop: '1px solid var(--border-color)',
-            background: 'var(--bg-card)',
-          }}
-        >
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2.5 rounded-lg text-sm font-medium transition-colors"
-            style={{ color: 'var(--text-secondary)', background: 'transparent', border: 'none', cursor: 'pointer' }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-subtle)')}
-            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-          >
-            Cancel
-          </button>
-
-          <button
-            id="product-save-btn"
-            type="submit"
-            form="product-form"
-            disabled={loading}
-            className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg text-sm font-semibold transition-all disabled:opacity-70 disabled:cursor-not-allowed"
-            style={{ minWidth: '140px', background: 'var(--teal-500)', color: '#ffffff', border: 'none', cursor: 'pointer' }}
-            onMouseEnter={(e) => { if (!loading) e.currentTarget.style.background = 'var(--teal-400)' }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--teal-500)' }}
-          >
-            {loading ? (
-              <>
-                <Loader2 size={15} className="animate-spin" />
-                Saving…
-              </>
-            ) : isEdit ? (
-              'Update Product'
-            ) : (
-              'Save Product'
-            )}
-          </button>
+          <FormSection title="Pricing and stock">
+            <div className="grid gap-3">
+              <div className="grid grid-cols-3 gap-3">
+                {money('cost_price', 'Cost price')}
+                {money('selling_price', 'Selling price')}
+                {money('mrp', 'MRP')}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl px-3.5 py-2.5" style={{ background: computedDiscount > 0 ? 'var(--success-bg)' : 'var(--bg-subtle)' }}>
+                  <span className="block text-[12px]" style={{ color: 'var(--text-muted)' }}>Discount on MRP</span>
+                  <span className="block text-[17px] font-semibold tabular-nums" style={{ color: computedDiscount > 0 ? 'var(--success-text)' : 'var(--text-secondary)' }}>{computedDiscount}%</span>
+                </div>
+                <div className="rounded-xl px-3.5 py-2.5" style={{ background: margin < 0 ? 'var(--danger-bg)' : 'var(--bg-subtle)' }}>
+                  <span className="block text-[12px]" style={{ color: 'var(--text-muted)' }}>Margin per unit</span>
+                  <span className="block text-[17px] font-semibold tabular-nums" style={{ color: margin < 0 ? 'var(--danger-text)' : 'var(--text-primary)' }}>
+                    {formatCurrency(margin)} <span className="text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>({marginPct}%)</span>
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Min. order qty" required error={errors.moq?.message}>
+                  <TextInput type="number" min={1} hasError={!!errors.moq} {...register('moq', { valueAsNumber: true })} />
+                </Field>
+                <Field label="Low-stock alert at" error={errors.min_stock?.message}>
+                  <TextInput type="number" min={0} hasError={!!errors.min_stock} {...register('min_stock', { valueAsNumber: true })} />
+                </Field>
+              </div>
+            </div>
+          </FormSection>
         </div>
-      </div>
-    </>,
-    document.body
+      </form>
+    </FormPopup>
   )
 }

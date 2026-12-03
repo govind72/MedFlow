@@ -24,7 +24,8 @@ function ShimmerRow() {
   )
 }
 
-export function RecentPaymentsSection() {
+/** `embedded` draws it as a dashboard card instead of a page section. */
+export function RecentPaymentsSection({ embedded = false }: { embedded?: boolean } = {}) {
   const { businessId } = useBusinessContext()
   const [payments, setPayments] = useState<RecentPayment[]>([])
   const [loading, setLoading] = useState(true)
@@ -77,7 +78,9 @@ export function RecentPaymentsSection() {
   }, [fetchTodayPayments, businessId])
 
   return (
-    <div style={{ marginTop: '32px' }}>
+    <div style={embedded
+      ? { background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '16px', padding: '20px 20px 8px', height: '100%' }
+      : { marginTop: '32px' }}>
       <style>{`
         @keyframes pay-shimmer { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.9; } }
       `}</style>
@@ -85,8 +88,8 @@ export function RecentPaymentsSection() {
       {/* Section header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '16px' }}>
         <div>
-          <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
-            Recent Payments
+          <h2 style={{ fontSize: embedded ? '15px' : '18px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+            {embedded ? 'Payments received today' : 'Recent Payments'}
           </h2>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>
             {loading ? 'Loading…' : `${payments.length} payment${payments.length !== 1 ? 's' : ''} received today`}
@@ -109,7 +112,9 @@ export function RecentPaymentsSection() {
       </div>
 
       {/* Card */}
-      <div style={{ background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)', overflow: 'hidden' }}>
+      <div style={embedded
+        ? { margin: '0 -20px', borderTop: '1px solid var(--border-color)', overflow: 'hidden' }
+        : { background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)', overflow: 'hidden' }}>
         {loading ? (
           <div style={{ padding: '0 20px' }}>
             {Array.from({ length: 4 }).map((_, i) => <ShimmerRow key={i} />)}

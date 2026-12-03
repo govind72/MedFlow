@@ -278,3 +278,48 @@ tbody tr { transition: background-color 120ms; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Dashboard quick actions */
+.quick-action {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  transition: border-color 150ms, box-shadow 150ms, transform 150ms;
+}
+.quick-action:hover { border-color: var(--teal-500); box-shadow: 0 6px 18px -10px rgba(14, 165, 160, 0.6); }
+.quick-action:active { transform: translateY(1px); }
+.quick-action-icon { background: var(--teal-50); color: var(--teal-500); }
+.quick-action-hint { color: var(--text-muted); }
+.quick-action[data-primary='true'] { background: var(--navy-900); border-color: var(--navy-900); color: var(--navy-text); }
+.quick-action[data-primary='true'] .quick-action-icon { background: var(--teal-500); color: #fff; }
+.quick-action[data-primary='true'] .quick-action-hint { color: var(--navy-text-muted); }
+.quick-action[data-primary='true']:hover { border-color: var(--teal-400); }
+
+/* Dashboard pipeline steps */
+.pipeline-step { transition: background-color 150ms, border-color 150ms; }
+.pipeline-step:hover { background: var(--bg-subtle); }
+.waiting-row { transition: background-color 120ms; }
+.waiting-row:hover { background: var(--bg-subtle); }
+
+/* Add / edit form popups */
+.form-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px solid var(--border-color);
+  border-radius: 10px;
+  padding: 8px 12px;
+  min-height: 40px;
+  font-size: 14px;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  transition: border-color 120ms, box-shadow 120ms;
+}
+.form-input::placeholder { color: var(--text-muted); }
+.form-input:focus, .form-input:focus-visible { outline: none; border-color: var(--teal-500); box-shadow: 0 0 0 3px rgba(14, 165, 160, 0.14); }
+.form-input.has-error { border-color: var(--danger); }
+.form-input.has-error:focus { box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14); }
+textarea.form-input { resize: none; line-height: 1.4; }
+.form-popup-close { color: var(--text-muted); transition: background-color 120ms; }
+.form-popup-close:hover { background: var(--bg-subtle); color: var(--text-primary); }
+.form-popup-cancel { color: var(--text-secondary); transition: background-color 120ms; }
+.form-popup-cancel:hover { background: var(--border-color); }

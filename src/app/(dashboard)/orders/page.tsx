@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ShoppingCart, CheckCircle2, Search, XCircle, ListOrdered } from 'lucide-react'
 import { toast } from 'sonner'
 import { useOpenFromQuery } from '@/hooks/useOpenFromQuery'
@@ -27,6 +27,14 @@ export default function OrdersPage() {
   // Modal state
   const [createModalOpen, setCreateModalOpen] = useState(false)
   useOpenFromQuery(() => setCreateModalOpen(true))
+  // Dashboard links can open a specific "pending on" filter, e.g. /orders?pending=delivery
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get('pending')
+    if (p && ['order_form', 'delivery', 'signed_bill', 'payment'].includes(p)) {
+      Promise.resolve().then(() => { setActiveTab('Pending'); setPendingFilter(p as PendingFilter) })
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+  }, [])
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [settlementModalOpen, setSettlementModalOpen] = useState(false)
