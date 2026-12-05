@@ -10,6 +10,7 @@ import {
   type LedgerEntry, ENTRY_LABEL, LEDGER_NUM, buildStatement, drCr, fmtDate, fyStart, money, toNumbers, todayIso, whatsappLink,
 } from '@/lib/accounts'
 import { useBusinessContext } from '@/contexts/BusinessContext'
+import { useUrlState } from '@/hooks/useUrlState'
 
 type Preset = 'fy' | 'last_fy' | '90' | 'all' | 'custom'
 const PRESETS: { id: Preset; label: string }[] = [
@@ -45,8 +46,12 @@ export function LedgerTab({ customerId, customerName, mobile, refreshKey, onCoun
   const [entries, setEntries] = useState<LedgerEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [preset, setPreset] = useState<Preset>('fy')
-  const [custom, setCustom] = useState(() => rangeFor('fy'))
+  // Kept in the address bar, so the period is still set after opening a bill and coming back.
+  const [preset, setPreset] = useUrlState<Preset>('period', 'fy', ['fy', 'last_fy', '90', 'all', 'custom'])
+  const [defaultRange] = useState(() => rangeFor('fy'))
+  const [customFrom, setCustomFrom] = useUrlState('from', defaultRange.from)
+  const [customTo, setCustomTo] = useUrlState('to', defaultRange.to)
+  const custom = useMemo(() => ({ from: customFrom, to: customTo }), [customFrom, customTo])
 
   useEffect(() => {
     let cancelled = false
@@ -91,16 +96,16 @@ export function LedgerTab({ customerId, customerName, mobile, refreshKey, onCoun
         <div className="flex flex-wrap items-end gap-2">
           <label className="grid gap-1">
             <span className="micro-label">Period</span>
-            <select className="form-input" style={{ height: 36, width: 'auto' }} value={preset} onChange={e => { const p = e.target.value as Preset; setPreset(p); if (p === 'custom') setCustom(c => c.from ? c : rangeFor('fy')) }}>
+            <select className="form-input" style={{ height: 36, width: 'auto' }} value={preset} onChange={e => { const p = e.target.value as Preset; setPreset(p) }}>
               {PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </label>
           {preset === 'custom' && (
             <>
               <label className="grid gap-1"><span className="micro-label">From</span>
-                <input type="date" className="form-input" style={{ height: 36 }} value={custom.from} max={custom.to} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} /></label>
+                <input type="date" className="form-input" style={{ height: 36 }} value={custom.from} max={custom.to} onChange={e => setCustomFrom(e.target.value)} /></label>
               <label className="grid gap-1"><span className="micro-label">To</span>
-                <input type="date" className="form-input" style={{ height: 36 }} value={custom.to} min={custom.from} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} /></label>
+                <input type="date" className="form-input" style={{ height: 36 }} value={custom.to} min={custom.from} onChange={e => setCustomTo(e.target.value)} /></label>
             </>
           )}
         </div>

@@ -21,6 +21,7 @@ import { DeleteCustomerDialog } from '@/components/customers/DeleteCustomerDialo
 import { SearchBar, FilterGroup, FilterChip } from '@/components/shared/SearchBar'
 import { ListCard } from '@/components/shared/ListCard'
 import { ListPagination } from '@/components/ui/list-pagination'
+import { useUrlNumber, useUrlState } from '@/hooks/useUrlState'
 
 type SortKey = 'recent' | 'name' | 'dues' | 'city'
 type DuesFilter = 'all' | 'due' | 'clear'
@@ -38,15 +39,16 @@ export default function CustomersPage() {
   const { businessName, businessId } = useBusinessContext()
 
   // Filters
-  const [activeType, setActiveType] = useState('ALL')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [activeState, setActiveState] = useState('')
-  const [activeDistrict, setActiveDistrict] = useState('')
-  const [status, setStatus] = useState<CustomerStatusFilter>('Active')
-  const [duesFilter, setDuesFilter] = useState<DuesFilter>('all')
-  const [sort, setSort] = useState<SortKey>('recent')
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(25)
+  // Kept in the address bar, so they are still set after opening a customer and coming back.
+  const [activeType, setActiveType] = useUrlState('type', 'ALL')
+  const [searchQuery, setSearchQuery] = useUrlState('q', '')
+  const [activeState, setActiveState] = useUrlState('state', '')
+  const [activeDistrict, setActiveDistrict] = useUrlState('district', '')
+  const [status, setStatus] = useUrlState<CustomerStatusFilter>('status', 'Active', ['Active', 'Inactive', 'All'])
+  const [duesFilter, setDuesFilter] = useUrlState<DuesFilter>('dues', 'all', ['all', 'due', 'clear'])
+  const [sort, setSort] = useUrlState<SortKey>('sort', 'recent', ['recent', 'name', 'dues', 'city'])
+  const [page, setPage] = useUrlNumber('page', 1)
+  const [pageSize, setPageSize] = useUrlNumber('size', 25, { allowed: [25, 50, 100] })
 
   // Popups
   const [addModalOpen, setAddModalOpen] = useState(false)

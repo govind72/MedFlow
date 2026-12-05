@@ -2,48 +2,24 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
-import { PackageSearch, ArrowUpRight, Check } from 'lucide-react'
+import { PackageSearch, ArrowUpRight, CheckCircle2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import type { OrderManagement, OrderStep } from '@/lib/types/database'
+import type { OrderManagement } from '@/lib/types/database'
 import { formatCurrency, formatDateShort } from '@/lib/utils/format'
-import { isStepDone } from '@/lib/orderSteps'
+import { StepTrack } from '@/components/orders/StepTrack'
+import { useUrlState } from '@/hooks/useUrlState'
 import { useLookups } from '@/contexts/LookupsContext'
 import { PaymentBadge } from '@/components/dashboard/PaymentBadge'
 import { EmptyState } from '@/components/shared/EmptyState'
 
 type Filter = 'All' | 'Pending' | 'Completed'
 
-/** One dot per order step, filled when done, plus "2 of 4 done". */
-function StepProgress({ order, steps }: { order: OrderManagement; steps: OrderStep[] }) {
-  const done = steps.filter((s) => isStepDone(order, s))
-  const missing = steps.filter((s) => !isStepDone(order, s)).map((s) => s.name)
-  const label = missing.length === 0 ? 'All steps done' : `Waiting on: ${missing.join(', ')}`
-  return (
-    <div className="flex items-center gap-2" title={label}>
-      <span className="flex items-center gap-1" aria-hidden="true">
-        {steps.map((s) => {
-          const ok = isStepDone(order, s)
-          return (
-            <span key={s.id} className="flex items-center justify-center rounded-full"
-              style={{ width: 16, height: 16, background: ok ? s.color : 'transparent', border: `1.5px solid ${ok ? s.color : 'var(--border-md)'}`, color: '#fff' }}>
-              {ok && <Check size={10} strokeWidth={3} />}
-            </span>
-          )
-        })}
-      </span>
-      <span className="text-[12.5px] whitespace-nowrap" style={{ color: missing.length === 0 ? 'var(--success-text)' : 'var(--text-secondary)' }}>
-        {done.length} of {steps.length} done
-      </span>
-      <span className="sr-only">{label}</span>
-    </div>
-  )
-}
-
 export function OrderHistoryTab({ customerId, onCount }: { customerId: string; onCount?: (n: number) => void }) {
   const { activeOrderSteps } = useLookups()
   const [orders, setOrders] = useState<OrderManagement[]>([])
   const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState<Filter>('All')
+  // Kept in the address bar with the rest of the customer page.
+  const [filter, setFilter] = useUrlState<Filter>('orders', 'All', ['All', 'Pending', 'Completed'])
 
   useEffect(() => {
     let cancelled = false
@@ -106,7 +82,7 @@ export function OrderHistoryTab({ customerId, onCount }: { customerId: string; o
         />
       ) : (
         <div className="overflow-x-auto mt-3">
-          <table className="w-full border-collapse" style={{ minWidth: 720 }}>
+          <table className="w-full border-collapse" style={{ minWidth: 860 }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border-color)', borderTop: '1px solid var(--border-color)' }}>
                 <th scope="col" className="micro-label pl-5 pr-4 py-2.5 text-left">Bill</th>
@@ -126,10 +102,13 @@ export function OrderHistoryTab({ customerId, onCount }: { customerId: string; o
                       {formatDateShort(o.order_date)}{o.logistics_company_name ? `, via ${o.logistics_company_name}` : ''}
                     </p>
                   </td>
-                  <td className="px-4 py-3">
-                    {o.order_status === 'Completed'
-                      ? <span className="text-[12.5px] font-medium" style={{ color: 'var(--success-text)' }}>Completed {o.completed_at ? formatDateShort(o.completed_at) : ''}</span>
-                      : <StepProgress order={o} steps={activeOrderSteps} />}
+                  <td className="px-4 py-3" style={{ minWidth: 300 }}>
+                    <StepTrack order={o} steps={activeOrderSteps} />
+                    {o.order_status === 'Completed' && (
+                      <p className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-medium" style={{ color: 'var(--success-text)' }}>
+                        <CheckCircle2 size={13} aria-hidden="true" />Completed{o.completed_at ? ` ${formatDateShort(o.completed_at)}` : ''}
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right text-[14px] font-semibold tabular-nums whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{formatCurrency(o.total_amount)}</td>
                   <td className="px-4 py-3 text-right text-[14px] tabular-nums whitespace-nowrap" style={{ color: o.balance_due > 0 ? 'var(--danger-text)' : 'var(--text-muted)' }}>

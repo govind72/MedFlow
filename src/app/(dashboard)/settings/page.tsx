@@ -1,8 +1,9 @@
 'use client'
 
 import { PageHeader } from '@/components/layout/PageHeader'
+import { useUrlState } from '@/hooks/useUrlState'
 import { useCallback, useEffect, useState } from 'react'
-import { SlidersHorizontal, Building2, Lock, Tags, Truck, Users, AlertTriangle, ListChecks, ClipboardList } from 'lucide-react'
+import { SlidersHorizontal, Building2, Lock, Tags, Truck, Users, AlertTriangle, ListChecks, ClipboardList, MessageCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { useLookups } from '@/contexts/LookupsContext'
@@ -11,12 +12,14 @@ import { DeliveryPartnersEditor } from '@/components/settings/DeliveryPartnersEd
 import { BusinessProfileForm } from '@/components/settings/BusinessProfileForm'
 import { OrderStepsEditor } from '@/components/settings/OrderStepsEditor'
 import { CatalogueSettings } from '@/components/catalogue/CatalogueSettings'
+import { WhatsAppSettings } from '@/components/settings/WhatsAppSettings'
 
-type Tab = 'delivery' | 'steps' | 'categories' | 'customer-types' | 'product-list' | 'business'
+type Tab = 'delivery' | 'steps' | 'whatsapp' | 'categories' | 'customer-types' | 'product-list' | 'business'
 
 const TABS: { id: Tab; label: string; icon: typeof Truck }[] = [
   { id: 'delivery', label: 'Delivery partners', icon: Truck },
   { id: 'steps', label: 'Order steps', icon: ListChecks },
+  { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
   { id: 'categories', label: 'Medicine categories', icon: Tags },
   { id: 'customer-types', label: 'Customer types', icon: Users },
   { id: 'product-list', label: 'Product list for clients', icon: ClipboardList },
@@ -32,12 +35,8 @@ function countBy<T>(rows: T[], key: (r: T) => string) {
 export default function SettingsPage() {
   const { userRole, businessId } = useBusinessContext()
   const { categories, customerTypes, settingsReady, loading, refresh } = useLookups()
-  const [tab, setTab] = useState<Tab>('delivery')
-  // Links like /settings?tab=steps open a section directly.
-  useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get('tab')
-    if (t && TABS.some(x => x.id === t)) Promise.resolve().then(() => setTab(t as Tab))
-  }, [])
+  // Links like /settings?tab=steps open a section directly, and the open section stays in the address bar.
+  const [tab, setTab] = useUrlState<Tab>('tab', 'delivery', TABS.map(t => t.id))
   const [productUsage, setProductUsage] = useState<Record<string, number>>({})
   const [customerUsage, setCustomerUsage] = useState<Record<string, number>>({})
 
@@ -67,7 +66,7 @@ export default function SettingsPage() {
 
   return (
     <div style={{ maxWidth: 1100 }}>
-      <PageHeader icon={SlidersHorizontal} title="Customisation" subtitle="Delivery partners, order steps, categories, your product list for clients and the other lists MedFlow uses." />
+      <PageHeader icon={SlidersHorizontal} title="Customisation" subtitle="Delivery partners, order steps, WhatsApp messages, categories, your product list for clients and the other lists MedFlow uses." />
 
       {!loading && !settingsReady && (
         <div role="alert" style={{ display: 'flex', gap: '12px', marginTop: '20px', padding: '14px 16px', borderRadius: '10px', background: 'var(--warning-bg, #FEF3C7)', border: '1px solid var(--warning)', color: 'var(--text-primary)' }}>
@@ -96,6 +95,7 @@ export default function SettingsPage() {
       <div style={{ marginTop: '20px' }}>
         {tab === 'delivery' && <DeliveryPartnersEditor />}
         {tab === 'steps' && <OrderStepsEditor />}
+        {tab === 'whatsapp' && <WhatsAppSettings />}
         {tab === 'categories' && (
           settingsReady ? (
             <LookupListEditor

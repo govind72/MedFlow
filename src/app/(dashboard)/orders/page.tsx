@@ -7,14 +7,13 @@ import { SearchBar } from '@/components/shared/SearchBar'
 import { toast } from 'sonner'
 import { useOpenFromQuery } from '@/hooks/useOpenFromQuery'
 import { useOrders, type OrdersTab, type PendingFilter } from '@/hooks/useOrders'
+import { useUrlState } from '@/hooks/useUrlState'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import type { OrderManagement } from '@/lib/types/database'
-import type { CreateOrderFormData } from '@/components/orders/CreateOrderModal'
-import type { EditOrderFormData } from '@/components/orders/EditOrderModal'
 import { OrderStatCards } from '@/components/orders/OrderStatCards'
 import { OrdersTable } from '@/components/orders/OrdersTable'
-import { CreateOrderModal } from '@/components/orders/CreateOrderModal'
-import { EditOrderModal } from '@/components/orders/EditOrderModal'
+import { OrderFormModal, type OrderFormData } from '@/components/orders/OrderFormModal'
+import { OrderWhatsAppDialog } from '@/components/orders/OrderWhatsAppDialog'
 import { RecordReceiptModal } from '@/components/accounts/RecordReceiptModal'
 import { DeleteOrderDialog } from '@/components/orders/DeleteOrderDialog'
 
@@ -22,9 +21,11 @@ export default function OrdersPage() {
   const { businessId, userId } = useBusinessContext()
 
   // Tabs & search
-  const [activeTab, setActiveTab] = useState<OrdersTab>('Pending')
-  const [pendingFilter, setPendingFilter] = useState<PendingFilter>('all')
-  const [searchQuery, setSearchQuery] = useState('')
+  // Kept in the address bar, so they are still set after opening a customer and coming back.
+  // Dashboard links use them too, e.g. /orders?pending=delivery or /orders?tab=All&q=INV-204
+  const [activeTab, setActiveTab] = useUrlState<OrdersTab>('tab', 'Pending', ['All', 'Pending', 'Completed'])
+  const [pendingFilter, setPendingFilter] = useUrlState<PendingFilter>('pending', 'all')
+  const [searchQuery, setSearchQuery] = useUrlState('q', '')
 
   // Modal state
   const [createModalOpen, setCreateModalOpen] = useState(false)
@@ -40,19 +41,11 @@ export default function OrdersPage() {
     }
     setCreateModalOpen(true)
   })
-  // Dashboard links can open a specific "pending on" filter, e.g. /orders?pending=delivery
+  // Old links: ?q=… alone (from a customer's order history) searches every order, not only pending ones.
   useEffect(() => {
-    const p = new URLSearchParams(window.location.search).get('pending')
-    if (p) {
-      Promise.resolve().then(() => { setActiveTab('Pending'); setPendingFilter(p as PendingFilter) })
-      window.history.replaceState(null, '', window.location.pathname)
-    }
-    // Links from a customer's order history open the order by bill number, e.g. /orders?q=INV-204
-    const q = new URLSearchParams(window.location.search).get('q')
-    if (q) {
-      Promise.resolve().then(() => { setActiveTab('All'); setSearchQuery(q) })
-      window.history.replaceState(null, '', window.location.pathname)
-    }
+    const sp = new URLSearchParams(window.location.search)
+    if (sp.get('q') && !sp.get('tab')) Promise.resolve().then(() => setActiveTab('All'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -60,6 +53,8 @@ export default function OrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState<OrderManagement | null>(null)
   const [saving, setSaving] = useState(false)
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
+  // The order whose details are being sent on WhatsApp; justCreated after New Order.
+  const [whatsApp, setWhatsApp] = useState<{ orderId: string; justCreated: boolean } | null>(null)
 
   const {
     filteredOrders,
@@ -79,9 +74,9 @@ export default function OrdersPage() {
   } = useOrders(activeTab, searchQuery, pendingFilter)
 
   // ── Handlers ───────────────────────────────────────────────────────────────
-  async function handleCreateOrder(data: CreateOrderFormData) {
+  async function handleCreateOrder(data: OrderFormData) {
     setSaving(true)
-    const { success, error } = await createOrder({
+    const { success, error, orderId } = await createOrder({
       ...data,
       bill_number: data.bill_number || null,
       logistics_company_id: data.logistics_company_id || null,
@@ -92,16 +87,21 @@ export default function OrdersPage() {
     if (success) {
       toast.success('Order created.')
       setCreateModalOpen(false); setInitialCustomerId(null)
+      // Offer to send the bill and tracking details to the customer straight away.
+      if (orderId) setWhatsApp({ orderId, justCreated: true })
     } else {
       toast.error(error ?? 'Failed to create order')
     }
     setSaving(false)
   }
 
-  async function handleUpdateOrder(data: EditOrderFormData) {
+  async function handleUpdateOrder(data: OrderFormData) {
     if (!selectedOrder) return
     setSaving(true)
-    const { success, error } = await updateOrder(selectedOrder.order_id, {
+    // A completed order only takes its MR and commission.
+    const { success, error } = selectedOrder.order_status === 'Completed'
+      ? await updateOrder(selectedOrder.order_id, { staff_id: data.staff_id, commission_type: data.commission_type, commission_value: data.commission_value })
+      : await updateOrder(selectedOrder.order_id, {
       ...data,
       bill_number: data.bill_number || null,
       logistics_company_id: data.logistics_company_id || null,
@@ -253,6 +253,7 @@ export default function OrdersPage() {
           onEdit={order => { setSelectedOrder(order); setEditModalOpen(true) }}
           onDelete={order => { setSelectedOrder(order); setDeleteDialogOpen(true) }}
           onSettlePayment={order => { setSelectedOrder(order); setSettlementModalOpen(true) }}
+          onWhatsApp={order => setWhatsApp({ orderId: order.order_id, justCreated: false })}
           onToggleFlag={handleToggleFlag}
           onToggleStep={handleToggleStep}
           steps={activeSteps}
@@ -262,19 +263,27 @@ export default function OrdersPage() {
       </div>
 
       {/* Modals */}
-      <CreateOrderModal
+      <OrderFormModal
+        mode="create"
         open={createModalOpen}
         onClose={() => { setCreateModalOpen(false); setInitialCustomerId(null) }}
         onSave={handleCreateOrder}
         loading={saving}
         initialCustomerId={initialCustomerId}
       />
-      <EditOrderModal
+      <OrderFormModal
+        mode="edit"
         open={editModalOpen}
         onClose={() => { setEditModalOpen(false); setSelectedOrder(null) }}
         onSave={handleUpdateOrder}
         order={selectedOrder}
         loading={saving}
+      />
+      <OrderWhatsAppDialog
+        orderId={whatsApp?.orderId ?? null}
+        justCreated={whatsApp?.justCreated}
+        onClose={() => setWhatsApp(null)}
+        onSent={fetchOrders}
       />
       <RecordReceiptModal
         open={settlementModalOpen}

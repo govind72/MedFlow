@@ -25,6 +25,7 @@ const CustomerFormSchema = z.object({
   contact_person: z.string().trim().min(2, 'Enter who you speak to for orders.').max(100),
   mobile: z.string().regex(/^\d{10}$/, 'Enter a 10-digit mobile number.'),
   other_mobile: z.string().regex(/^(\d{10})?$/, 'Enter a 10-digit number, or leave it empty.'),
+  whatsapp_number: z.string().regex(/^(\d{10})?$/, 'Enter a 10-digit WhatsApp number, or leave it empty.'),
   email: z.string().trim().email('Enter a valid email, like name@pharmacy.in.').or(z.literal('')),
   gst_number: z.string().trim().toUpperCase().refine((v) => v === '' || GSTIN.test(v), 'GSTIN is 15 characters, like 27ABCDE1234F1Z5.'),
   drug_license_no: z.string().trim().toUpperCase(),
@@ -46,6 +47,7 @@ export function customerPayload(data: CustomerFormData) {
   return {
     ...data,
     other_mobile: data.other_mobile || null,
+    whatsapp_number: data.whatsapp_number || null,
     email: data.email || null,
     gst_number: data.gst_number || null,
     drug_license_no: data.drug_license_no || null,
@@ -71,6 +73,7 @@ const EMPTY_DEFAULTS: FormValues = {
   contact_person: '',
   mobile: '',
   other_mobile: '',
+  whatsapp_number: '',
   email: '',
   gst_number: '',
   drug_license_no: '',
@@ -91,6 +94,7 @@ function toValues(c: Customer): FormValues {
     contact_person: c.contact_person ?? '',
     mobile: c.mobile,
     other_mobile: c.other_mobile ?? '',
+    whatsapp_number: (c.whatsapp_number ?? '').replace(/^\+?91(?=\d{10}$)/, ''),
     email: c.email ?? '',
     gst_number: c.gst_number ?? '',
     drug_license_no: c.drug_license_no ?? '',
@@ -235,7 +239,10 @@ export function AddEditCustomerModal({ open, onClose, onSave, customer, loading,
                 <Field label="Other mobile" error={errors.other_mobile?.message}>
                   <TextInput {...register('other_mobile')} type="tel" inputMode="numeric" maxLength={10} onInput={digitsOnly} placeholder="Optional" hasError={!!errors.other_mobile} />
                 </Field>
-                <Field label="Email" error={errors.email?.message} className="sm:col-span-2">
+                <Field label="WhatsApp number" error={errors.whatsapp_number?.message} hint="Order messages go here. Leave empty to use the mobile.">
+                  <TextInput {...register('whatsapp_number')} type="tel" inputMode="numeric" maxLength={10} onInput={digitsOnly} placeholder="10-digit WhatsApp number" hasError={!!errors.whatsapp_number} />
+                </Field>
+                <Field label="Email" error={errors.email?.message}>
                   <TextInput type="email" autoComplete="email" {...register('email')} placeholder="Optional, e.g. orders@citycare.in" hasError={!!errors.email} />
                 </Field>
               </div>

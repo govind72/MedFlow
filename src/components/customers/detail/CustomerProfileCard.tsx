@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { Pencil, UserX, UserCheck, Phone, Mail, MapPin, ShoppingCart, AlertTriangle, Scale, UserRoundCheck } from 'lucide-react'
+import { Pencil, UserX, UserCheck, Phone, Mail, MessageCircle, MapPin, ShoppingCart, AlertTriangle, Scale, UserRoundCheck } from 'lucide-react'
 import type { Customer } from '@/lib/types/database'
 import { formatMobile, formatDateShort } from '@/lib/utils/format'
-import { money } from '@/lib/accounts'
+import { money, whatsappLink } from '@/lib/accounts'
+import { formatWhatsApp } from '@/lib/whatsapp'
 import { CustomerTypeBadge, CustomerStatusBadge, CustomerAvatar } from '@/components/customers/CustomerTypeBadge'
 
 /** One labelled group of details in the profile card. */
@@ -61,6 +62,11 @@ export function CustomerProfileCard({ customer: c, mr, creditDays, creditLimit, 
               <a href={`tel:+91${c.mobile}`} className="product-link inline-flex items-center gap-1.5 font-medium tabular-nums">
                 <Phone size={14} aria-hidden="true" />{formatMobile(c.mobile)}
               </a>
+              <a href={whatsappLink(c.whatsapp_number || c.mobile, '').replace(/\?text=$/, '')} target="_blank" rel="noreferrer"
+                className="product-link inline-flex items-center gap-1.5 font-medium tabular-nums"
+                title={c.whatsapp_number ? 'Open a WhatsApp chat' : 'Open a WhatsApp chat on the mobile number'}>
+                <MessageCircle size={14} aria-hidden="true" />WhatsApp{c.whatsapp_number && c.whatsapp_number.replace(/\D/g, '').slice(-10) !== c.mobile ? ` ${formatWhatsApp(c.whatsapp_number)}` : ''}
+              </a>
               {c.email && (
                 <a href={`mailto:${c.email}`} className="product-link inline-flex items-center gap-1.5 break-all">
                   <Mail size={14} aria-hidden="true" />{c.email}
@@ -111,6 +117,7 @@ export function CustomerProfileCard({ customer: c, mr, creditDays, creditLimit, 
           <Item label="Owner">{c.incharge || null}</Item>
           <Item label="Contact">{c.contact_person || null}</Item>
           <Item label="Mobile"><span className="tabular-nums">{[formatMobile(c.mobile), c.other_mobile ? formatMobile(c.other_mobile) : null].filter(Boolean).join(', ')}</span></Item>
+          <Item label="WhatsApp"><span className="tabular-nums">{c.whatsapp_number ? formatWhatsApp(c.whatsapp_number) : <span style={{ color: 'var(--text-muted)' }}>Same as mobile</span>}</span></Item>
           <Item label="Email">{c.email || null}</Item>
         </Group>
         <Group title="Address">

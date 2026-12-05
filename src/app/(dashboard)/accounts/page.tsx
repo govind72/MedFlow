@@ -8,6 +8,7 @@ import { ListCard } from '@/components/shared/ListCard'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { SearchBar, FilterGroup, FilterChip } from '@/components/shared/SearchBar'
 import { ListPagination } from '@/components/ui/list-pagination'
+import { useUrlFlag, useUrlNumber, useUrlState } from '@/hooks/useUrlState'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { RecordReceiptModal } from '@/components/accounts/RecordReceiptModal'
@@ -36,12 +37,13 @@ export default function AccountsPage() {
   const [rows, setRows] = useState<Voucher[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [period, setPeriod] = useState<Period>('fy')
-  const [kind, setKind] = useState<Kind>('all')
-  const [showCancelled, setShowCancelled] = useState(false)
-  const [q, setQ] = useState('')
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(25)
+  // Kept in the address bar, so they are still set after leaving the page and coming back.
+  const [period, setPeriod] = useUrlState<Period>('period', 'fy', ['month', 'fy', 'last_fy', 'all'])
+  const [kind, setKind] = useUrlState<Kind>('kind', 'all')
+  const [showCancelled, setShowCancelled] = useUrlFlag('cancelled')
+  const [q, setQ] = useUrlState('q', '')
+  const [page, setPage] = useUrlNumber('page', 1)
+  const [pageSize, setPageSize] = useUrlNumber('size', 25, { allowed: [25, 50, 100] })
   const [receiptOpen, setReceiptOpen] = useState(false)
   const [note, setNote] = useState<'credit' | 'debit' | null>(null)
   const [cancelling, setCancelling] = useState<Voucher | null>(null)

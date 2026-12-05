@@ -9,7 +9,7 @@ import { Loader2, X } from 'lucide-react'
  * layout so the whole form fits on screen; it only scrolls on very small screens.
  */
 export function FormPopup({
-  open, onClose, title, subtitle, icon, width = 880, formId, submitLabel, submittingLabel, submitIcon, loading, footerNote, children,
+  open, onClose, title, subtitle, icon, width = 880, formId, submitLabel, submittingLabel, submitIcon, loading, footerNote, extraActions, cancelLabel = 'Cancel', children,
 }: {
   open: boolean
   onClose: () => void
@@ -23,6 +23,9 @@ export function FormPopup({
   submitIcon?: ReactNode
   loading?: boolean
   footerNote?: ReactNode
+  /** More buttons before Cancel, e.g. Back in a stepped form. */
+  extraActions?: ReactNode
+  cancelLabel?: string
   children: ReactNode
 }) {
   if (!open) return null
@@ -56,7 +59,10 @@ export function FormPopup({
 
         <footer className="flex items-center gap-3 px-6 py-3.5 shrink-0" style={{ borderTop: '1px solid var(--border-color)', background: 'var(--bg-subtle)' }}>
           <div className="hidden sm:block flex-1 min-w-0 text-[12px]" style={{ color: 'var(--text-muted)' }}>{footerNote}</div>
-          <button type="button" onClick={onClose} className="form-popup-cancel ml-auto rounded-lg px-4 py-2.5 text-sm font-medium">Cancel</button>
+          <div className="ml-auto flex items-center gap-3">
+            {extraActions}
+            <button type="button" onClick={onClose} className="form-popup-cancel rounded-lg px-4 py-2.5 text-sm font-medium">{cancelLabel}</button>
+          </div>
           <button
             type="submit"
             form={formId}

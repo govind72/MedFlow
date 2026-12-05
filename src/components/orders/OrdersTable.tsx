@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useBusinessContext } from '@/contexts/BusinessContext'
-import { Pencil, Trash2, Truck, ShoppingCart, CheckCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { Pencil, Trash2, Truck, ShoppingCart, CheckCircle, CheckCircle2, Loader2, MessageCircle } from 'lucide-react'
 import type { OrderManagement, OrderStep } from '@/lib/types/database'
 import { BUILTIN_FLAG, isStepDone, stepKey } from '@/lib/orderSteps'
 import type { OrdersTab, PendingFilter } from '@/hooks/useOrders'
@@ -21,6 +21,8 @@ interface OrdersTableProps {
   onEdit: (order: OrderManagement) => void
   onDelete: (order: OrderManagement) => void
   onSettlePayment: (order: OrderManagement) => void
+  /** Send the order's details to the customer on WhatsApp. */
+  onWhatsApp: (order: OrderManagement) => void
   onToggleFlag: (orderId: string, flag: string, value: boolean) => void
   /** Tick or untick a custom step. */
   onToggleStep: (orderId: string, stepId: string, value: boolean) => void
@@ -44,6 +46,19 @@ function ProgressChip({ label, done }: { label: string; done: boolean }) {
   )
 }
 
+/** Row action: send the order on WhatsApp. A small dot shows it was sent before. */
+function WhatsAppButton({ order, onClick }: { order: OrderManagement; onClick: () => void }) {
+  const sent = !!order.whatsapp_sent_at
+  const label = `Send order ${order.bill_number || ''} on WhatsApp${sent ? ' (sent before)' : ''}`.replace('  ', ' ')
+  return (
+    <button type="button" onClick={onClick} title={sent ? 'Sent on WhatsApp. Send again' : 'Send on WhatsApp'} aria-label={label}
+      className="row-icon-btn relative" style={{ width: 32, height: 32 }}>
+      <MessageCircle size={15} aria-hidden="true" />
+      {sent && <span aria-hidden="true" className="absolute right-1 top-1 h-2 w-2 rounded-full" style={{ background: 'var(--success)', border: '1.5px solid var(--bg-card)' }} />}
+    </button>
+  )
+}
+
 function SkeletonRow({ cols }: { cols: number }) {
   return (
     <tr>
@@ -57,7 +72,7 @@ function SkeletonRow({ cols }: { cols: number }) {
   )
 }
 
-export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all', onEdit, onDelete, onSettlePayment, onToggleFlag, onToggleStep, steps, onCompleteOrder, updatingOrderId }: OrdersTableProps) {
+export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all', onEdit, onDelete, onSettlePayment, onWhatsApp, onToggleFlag, onToggleStep, steps, onCompleteOrder, updatingOrderId }: OrdersTableProps) {
   const router = useRouter()
   const { userRole } = useBusinessContext()
   const isAdmin = userRole === 'owner' || userRole === 'admin'
@@ -235,6 +250,7 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
                               </button>
                             )}
                             <div style={{ display: 'flex', gap: '4px' }}>
+                              <WhatsAppButton order={order} onClick={() => onWhatsApp(order)} />
                               <button type="button" onClick={() => onEdit(order)} title="Edit order" aria-label={`Edit order ${order.bill_number || ''}`.trim()}
                                 className="row-icon-btn" style={{ width: 32, height: 32 }}>
                                 <Pencil size={15} aria-hidden="true" />
@@ -283,7 +299,8 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
                         {/* Col 7 — Actions */}
                         <td style={{ padding: '14px 16px' }}>
                           <div style={{ display: 'flex', gap: '4px' }}>
-                            {order.order_status === 'Pending' && (
+                            <WhatsAppButton order={order} onClick={() => onWhatsApp(order)} />
+                            {(order.order_status === 'Pending' || isAdmin) && (
                               <button type="button" onClick={() => onEdit(order)} title="Edit order" aria-label={`Edit order ${order.bill_number || ''}`.trim()}
                                 className="row-icon-btn" style={{ width: 32, height: 32 }}>
                                 <Pencil size={15} aria-hidden="true" />
@@ -318,12 +335,21 @@ export function OrdersTable({ orders, loading, activeTab, pendingFilter = 'all',
                           <PaymentBadge status={order.payment_status} />
                         </td>
 
-                        {/* Actions — delete only */}
+                        {/* Actions: WhatsApp, MR and commission (owners and admins), delete */}
                         <td style={{ padding: '14px 16px' }}>
+                          <div style={{ display: 'flex', gap: '4px' }}>
+                          <WhatsAppButton order={order} onClick={() => onWhatsApp(order)} />
+                          {isAdmin && (
+                            <button type="button" onClick={() => onEdit(order)} title="Change MR or commission" aria-label={`Change MR or commission on order ${order.bill_number || ''}`.trim()}
+                              className="row-icon-btn" style={{ width: 32, height: 32 }}>
+                              <Pencil size={15} aria-hidden="true" />
+                            </button>
+                          )}
                           <button type="button" onClick={() => onDelete(order)} title="Delete order" aria-label={`Delete order ${order.bill_number || ''}`.trim()}
                                 className="row-icon-btn row-icon-btn--danger" style={{ width: 32, height: 32 }}>
                                 <Trash2 size={15} aria-hidden="true" />
                           </button>
+                          </div>
                         </td>
                       </>
                     )}

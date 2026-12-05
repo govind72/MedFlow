@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useUrlState } from '@/hooks/useUrlState'
 import Link from 'next/link'
 import { BarChart2, Download, IndianRupee, Wallet, Percent, ShoppingCart, AlertCircle, RefreshCw } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -33,8 +34,12 @@ const sum = (rows: { [k: string]: unknown }[] | null, key: string) =>
 
 export default function ReportsPage() {
   const { businessId, businessSlug } = useBusinessContext()
-  const [preset, setPreset] = useState<RangePreset>('this_fy')
-  const [custom, setCustom] = useState<DateRange>(() => presetRange('last_30'))
+  // Kept in the address bar, so the range is still set after leaving the page and coming back.
+  const [preset, setPreset] = useUrlState<RangePreset>('range', 'this_fy', ['this_month', 'last_month', 'last_30', 'this_quarter', 'this_fy', 'last_fy', 'custom'])
+  const [defaultCustom] = useState<DateRange>(() => presetRange('last_30'))
+  const [customFrom, setCustomFrom] = useUrlState('from', defaultCustom.from)
+  const [customTo, setCustomTo] = useUrlState('to', defaultCustom.to)
+  const custom = useMemo<DateRange>(() => ({ from: customFrom, to: customTo }), [customFrom, customTo])
   const range = useMemo(() => (preset === 'custom' ? custom : presetRange(preset)), [preset, custom])
   const rangeValid = range.from <= range.to
 
@@ -163,12 +168,12 @@ export default function ReportsPage() {
             <label className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-secondary)' }}>
               From
               <input type="date" className="form-input" style={{ width: 160 }} value={custom.from} max={toIso(new Date())}
-                onChange={e => e.target.value && setCustom(c => ({ ...c, from: e.target.value }))} />
+                onChange={e => e.target.value && setCustomFrom(e.target.value)} />
             </label>
             <label className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-secondary)' }}>
               To
               <input type="date" className="form-input" style={{ width: 160 }} value={custom.to} max={toIso(new Date())}
-                onChange={e => e.target.value && setCustom(c => ({ ...c, to: e.target.value }))} />
+                onChange={e => e.target.value && setCustomTo(e.target.value)} />
             </label>
           </div>
         )}

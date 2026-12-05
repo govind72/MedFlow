@@ -17,6 +17,10 @@ export interface Business {
   pincode: string | null
   gst_number: string | null
   drug_license_no: string | null
+  /** The business's own WhatsApp number, shown in order messages. */
+  whatsapp_number?: string | null
+  /** The order message, editable in Settings; empty = the built-in message. */
+  whatsapp_order_template?: string | null
   is_active: boolean
   created_at: string
   updated_at: string
@@ -91,6 +95,8 @@ export interface Customer {
   /** Staff migration: the MR who looks after this customer, and an own commission %. */
   assigned_staff_id?: string | null
   commission_pct?: number | null
+  /** WhatsApp number for order messages; empty = use mobile. */
+  whatsapp_number?: string | null
   created_at: string
   updated_at: string
 }
@@ -148,6 +154,7 @@ export interface Order {
   commission_type?: 'percent' | 'amount' | null
   commission_value?: number | null
   logistics_service_id?: string | null
+  whatsapp_sent_at?: string | null
   payment_status: 'Unpaid' | 'Partially Paid' | 'Paid'
   order_form_received: boolean
   signed_bill_received: boolean
@@ -264,6 +271,8 @@ export interface OrderManagement {
   staff_name?: string | null
   /** Done/not done for each custom order step, keyed by step id. */
   step_progress?: Record<string, boolean>
+  /** When the order message was last opened in WhatsApp. */
+  whatsapp_sent_at?: string | null
 }
 
 export interface OrdersSummaryCounts {

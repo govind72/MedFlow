@@ -9,6 +9,7 @@ import { ListCard } from '@/components/shared/ListCard'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { SearchBar, FilterGroup, FilterChip } from '@/components/shared/SearchBar'
 import { ListPagination } from '@/components/ui/list-pagination'
+import { useUrlFlag, useUrlNumber, useUrlState } from '@/hooks/useUrlState'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { RecordReceiptModal } from '@/components/accounts/RecordReceiptModal'
@@ -30,11 +31,12 @@ export default function OutstandingPage() {
   const [rows, setRows] = useState<CustomerBalance[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [bucket, setBucket] = useState<Bucket>('all')
-  const [sort, setSort] = useState<Sort>('balance')
-  const [q, setQ] = useState('')
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(25)
+  // Kept in the address bar, so they are still set after opening a customer and coming back.
+  const [bucket, setBucket] = useUrlState<Bucket>('bucket', 'all', ['all', 'overdue', '0_30', '31_60', '61_90', '90_plus', 'over_limit', 'advance'])
+  const [sort, setSort] = useUrlState<Sort>('sort', 'balance', ['balance', 'overdue', 'oldest', 'name'])
+  const [q, setQ] = useUrlState('q', '')
+  const [page, setPage] = useUrlNumber('page', 1)
+  const [pageSize, setPageSize] = useUrlNumber('size', 25, { allowed: [25, 50, 100] })
   const [receiptFor, setReceiptFor] = useState<string | null>(null)
   const [sending, setSending] = useState<string | null>(null)
 

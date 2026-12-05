@@ -15,6 +15,7 @@ import { ProductTable, marginOf } from '@/components/products/ProductTable'
 import { AddEditProductModal } from '@/components/products/AddEditProductModal'
 import { DeleteProductDialog } from '@/components/products/DeleteProductDialog'
 import { ListPagination } from '@/components/ui/list-pagination'
+import { useUrlNumber, useUrlState } from '@/hooks/useUrlState'
 import { AddToListModal } from '@/components/catalogue/AddToListModal'
 import { useProductList } from '@/hooks/useProductList'
 import { ProductListActions } from '@/components/catalogue/ProductListActions'
@@ -30,11 +31,12 @@ const SORTS: { value: SortKey; label: string }[] = [
 
 export default function ProductsPage() {
   const { getCategory } = useLookups()
-  const [activeCategory, setActiveCategory] = useState('ALL')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [sort, setSort] = useState<SortKey>('recent')
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(25)
+  // Kept in the address bar, so they are still set after opening a product and coming back.
+  const [activeCategory, setActiveCategory] = useUrlState('cat', 'ALL')
+  const [searchQuery, setSearchQuery] = useUrlState('q', '')
+  const [sort, setSort] = useUrlState<SortKey>('sort', 'recent', ['recent', 'name', 'price_desc', 'price_asc', 'margin_asc'])
+  const [page, setPage] = useUrlNumber('page', 1)
+  const [pageSize, setPageSize] = useUrlNumber('size', 25, { allowed: [25, 50, 100] })
   const [addModalOpen, setAddModalOpen] = useState(false)
   useOpenFromQuery(() => setAddModalOpen(true))
   const [editModalOpen, setEditModalOpen] = useState(false)

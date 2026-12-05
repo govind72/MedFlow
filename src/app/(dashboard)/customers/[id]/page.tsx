@@ -1,9 +1,10 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
+import { useListHref, useUrlState } from '@/hooks/useUrlState'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ShoppingBag, Tag, BookOpen, ListChecks, ReceiptIndianRupee, Wallet, FileMinus2, FilePlus2, ArrowRightLeft, Landmark, FolderOpen } from 'lucide-react'
+import { ArrowLeft, ShoppingBag, Tag, BookOpen, ListChecks, ReceiptIndianRupee, Wallet, FileMinus2, FilePlus2, ArrowRightLeft, Landmark } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
@@ -24,20 +25,20 @@ import { type CustomerBalance, fetchCustomerBalance } from '@/lib/accounts'
 import { MedicinePricesTab } from '@/components/customers/detail/MedicinePricesTab'
 import { SectionTitle, TabbedCard, type TabDef } from '@/components/shared/TabbedCard'
 
-type AccountTab = 'ledger' | 'due' | 'vouchers'
-type RecordTab = 'orders' | 'prices'
-const ACCOUNT_TABS: TabDef<AccountTab>[] = [
+type RecordTab = 'ledger' | 'due' | 'vouchers' | 'orders' | 'prices'
+/** One row of tabs for everything about this customer's money, orders and rates. */
+const RECORD_TABS: TabDef<RecordTab>[] = [
   { key: 'ledger', label: 'Ledger', Icon: BookOpen },
   { key: 'due', label: 'Bills Due', Icon: ListChecks },
   { key: 'vouchers', label: 'Receipts & Notes', Icon: ReceiptIndianRupee },
-]
-const RECORD_TABS: TabDef<RecordTab>[] = [
   { key: 'orders', label: 'Orders', Icon: ShoppingBag },
-  { key: 'prices', label: 'Special Prices', Icon: Tag },
+  { key: 'prices', label: 'Prices', Icon: Tag },
 ]
 
 export default function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = React.use(params)
+  // Back to the list with the filters it had when you left it.
+  const listHref = useListHref('/customers')
   const router = useRouter()
   const { businessId, userRole } = useBusinessContext()
   const isAdmin = userRole === 'owner' || userRole === 'admin'
@@ -51,9 +52,9 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
   const [termsOpen, setTermsOpen] = useState(false)
   const [mrOpen, setMrOpen] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [accountTab, setAccountTab] = useState<AccountTab>('ledger')
-  const [recordTab, setRecordTab] = useState<RecordTab>('orders')
-  const [counts, setCounts] = useState<Partial<Record<AccountTab | RecordTab, number>>>({})
+  // The open tab stays in the address bar, so it is still open after opening a bill and coming back.
+  const [recordTab, setRecordTab] = useUrlState<RecordTab>('tab', 'ledger', RECORD_TABS.map(t => t.key))
+  const [counts, setCounts] = useState<Partial<Record<RecordTab, number>>>({})
   const [editOpen, setEditOpen] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -83,7 +84,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
   useEffect(() => { Promise.resolve().then(load) }, [load])
 
   // Tabs report their own counts once loaded.
-  const setCount = useCallback((k: AccountTab | RecordTab) => (n: number) => setCounts((c) => (c[k] === n ? c : { ...c, [k]: n })), [])
+  const setCount = useCallback((k: RecordTab) => (n: number) => setCounts((c) => (c[k] === n ? c : { ...c, [k]: n })), [])
   const [onLedger, onDue, onVouchers, onOrders, onPrices] = React.useMemo(
     () => [setCount('ledger'), setCount('due'), setCount('vouchers'), setCount('orders'), setCount('prices')], [setCount])
   // After a receipt or note: reload the numbers and every money tab.
@@ -113,7 +114,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
   }
 
   const back = (
-    <Link href="/customers" className="product-link inline-flex items-center gap-1.5 text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
+    <Link href={listHref} className="product-link inline-flex items-center gap-1.5 text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
       <ArrowLeft size={16} aria-hidden="true" /> Back to Customers
     </Link>
   )
@@ -140,7 +141,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
 
       {/* 2. Accounts: balance, receipts, notes and the ledger */}
       <section aria-labelledby="accounts-title" className="space-y-4">
-        <SectionTitle id="accounts-title" icon={Landmark} title="Accounts" sub="Balance, bills due, receipts and credit or debit notes"
+        <SectionTitle id="accounts-title" icon={Landmark} title="Accounts & Orders" sub="Ledger, bills due, receipts and notes, orders and the prices you give this customer"
           actions={<>
             <button type="button" className="btn-primary" onClick={() => setReceipt({ mode: 'receipt' })}>
               <Wallet size={16} aria-hidden="true" />Record Receipt
@@ -158,17 +159,10 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
             )}
           </>} />
         <AccountsMoneyRow b={balance} loading={false} />
-        <TabbedCard id="accounts" label="Account records" tabs={ACCOUNT_TABS} active={accountTab} onChange={setAccountTab} counts={counts}>
-          {accountTab === 'ledger' && <LedgerTab customerId={customer.id} customerName={customer.business_name} mobile={customer.mobile} refreshKey={refreshKey} onCount={onLedger} />}
-          {accountTab === 'due' && <BillsDueTab customerId={customer.id} customerName={customer.business_name} mobile={customer.mobile} refreshKey={refreshKey} onCount={onDue} onReceive={(orderId) => setReceipt({ mode: 'receipt', orderId })} />}
-          {accountTab === 'vouchers' && <ReceiptsNotesTab customerId={customer.id} refreshKey={refreshKey} onCount={onVouchers} onChanged={afterMoney} />}
-        </TabbedCard>
-      </section>
-
-      {/* 3. Orders and prices, kept apart from the money */}
-      <section aria-labelledby="records-title" className="space-y-4">
-        <SectionTitle id="records-title" icon={FolderOpen} title="Orders & Prices" sub="Order history and the special rates you give this customer" />
-        <TabbedCard id="records" label="Orders and prices" tabs={RECORD_TABS} active={recordTab} onChange={setRecordTab} counts={counts}>
+        <TabbedCard id="records" label="Customer records" tabs={RECORD_TABS} active={recordTab} onChange={setRecordTab} counts={counts}>
+          {recordTab === 'ledger' && <LedgerTab customerId={customer.id} customerName={customer.business_name} mobile={customer.whatsapp_number || customer.mobile} refreshKey={refreshKey} onCount={onLedger} />}
+          {recordTab === 'due' && <BillsDueTab customerId={customer.id} customerName={customer.business_name} mobile={customer.whatsapp_number || customer.mobile} refreshKey={refreshKey} onCount={onDue} onReceive={(orderId) => setReceipt({ mode: 'receipt', orderId })} />}
+          {recordTab === 'vouchers' && <ReceiptsNotesTab customerId={customer.id} refreshKey={refreshKey} onCount={onVouchers} onChanged={afterMoney} />}
           {recordTab === 'orders' && <OrderHistoryTab customerId={customer.id} onCount={onOrders} />}
           {recordTab === 'prices' && <MedicinePricesTab customerId={customer.id} businessId={businessId} customerName={customer.business_name} onCount={onPrices} />}
         </TabbedCard>

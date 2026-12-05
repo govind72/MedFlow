@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useState } from 'react'
+import { useListHref } from '@/hooks/useUrlState'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, ClipboardList, Pencil, Trash2, ListPlus, ListChecks } from 'lucide-react'
@@ -40,6 +41,8 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
 
 export default function ProductProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = React.use(params)
+  // Back to the list with the filters it had when you left it.
+  const listHref = useListHref('/products')
   const router = useRouter()
   const { businessId } = useBusinessContext()
   const { getCategory } = useLookups()
@@ -102,7 +105,7 @@ export default function ProductProfilePage({ params }: { params: Promise<{ id: s
   }
 
   const back = (
-    <Link href="/products" className="inline-flex items-center gap-1.5 text-sm font-medium mb-4 product-back" style={{ color: 'var(--text-secondary)' }}>
+    <Link href={listHref} className="inline-flex items-center gap-1.5 text-sm font-medium mb-4 product-back" style={{ color: 'var(--text-secondary)' }}>
       <ArrowLeft size={16} aria-hidden="true" /> Back to Products
     </Link>
   )

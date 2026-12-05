@@ -20,7 +20,10 @@ export interface CreateOrderInput {
   total_amount: number
   order_form_received: boolean
   signed_bill_received: boolean
+  delivered?: boolean
   created_by: string
+  /** The bill's MR. undefined = the customer's MR; null = no MR on this bill. */
+  staff_id?: string | null
   /** MR commission on this bill; null = the usual rate. */
   commission_type?: 'percent' | 'amount' | null
   commission_value?: number | null
@@ -37,6 +40,8 @@ export interface UpdateOrderInput {
   order_form_received?: boolean
   signed_bill_received?: boolean
   delivered?: boolean
+  /** undefined = leave as is, null = no MR. */
+  staff_id?: string | null
   /** undefined = leave as is. */
   commission_type?: 'percent' | 'amount' | null
   commission_value?: number | null
@@ -58,11 +63,11 @@ export function isPendingOn(order: OrderManagement, filter: PendingFilter, steps
   return step ? !isStepDone(order, step) : false
 }
 
-type OrderExtras = { logistics_company_id: string | null; logistics_service_id: string | null; logistics_service_name: string | null; staff_id: string | null; staff_name: string | null; step_progress: Record<string, boolean> }
+type OrderExtras = { whatsapp_sent_at: string | null; logistics_company_id: string | null; logistics_service_id: string | null; logistics_service_name: string | null; staff_id: string | null; staff_name: string | null; step_progress: Record<string, boolean> }
 
 /** Columns the order view doesn't have yet: partner and service ids, and custom step ticks. */
 async function fetchOrderExtras(supabase: ReturnType<typeof createClient>, businessId: string, orderId?: string) {
-  let ordersQ = supabase.from('orders').select('id, logistics_company_id, logistics_service_id, staff_id').eq('business_id', businessId)
+  let ordersQ = supabase.from('orders').select('id, logistics_company_id, logistics_service_id, staff_id, whatsapp_sent_at').eq('business_id', businessId)
   let progressQ = supabase.from('order_step_progress').select('order_id, step_id, done').eq('business_id', businessId)
   if (orderId) { ordersQ = ordersQ.eq('id', orderId); progressQ = progressQ.eq('order_id', orderId) }
   const [ordersRes, servicesRes, progressRes, staffRes] = await Promise.all([
@@ -72,8 +77,15 @@ async function fetchOrderExtras(supabase: ReturnType<typeof createClient>, busin
     supabase.from('staff').select('id, name').eq('business_id', businessId),
   ])
   // Before the migration these tables/columns don't exist: fall back quietly.
-  let rows = ordersRes.data as { id: string; logistics_company_id: string | null; logistics_service_id: string | null; staff_id?: string | null }[] | null
+  let rows = ordersRes.data as { id: string; logistics_company_id: string | null; logistics_service_id: string | null; staff_id?: string | null; whatsapp_sent_at?: string | null }[] | null
   if (ordersRes.error) {
+    // Before the WhatsApp update: the same without whatsapp_sent_at.
+    let q2 = supabase.from('orders').select('id, logistics_company_id, logistics_service_id, staff_id').eq('business_id', businessId)
+    if (orderId) q2 = q2.eq('id', orderId)
+    const second = await q2
+    if (!second.error) rows = second.data as typeof rows
+  }
+  if (!rows) {
     let q = supabase.from('orders').select('id, logistics_company_id').eq('business_id', businessId)
     if (orderId) q = q.eq('id', orderId)
     const { data } = await q
@@ -92,6 +104,7 @@ async function fetchOrderExtras(supabase: ReturnType<typeof createClient>, busin
       logistics_service_id: r.logistics_service_id,
       logistics_service_name: r.logistics_service_id ? serviceName.get(r.logistics_service_id) ?? null : null,
       staff_id: r.staff_id ?? null,
+      whatsapp_sent_at: r.whatsapp_sent_at ?? null,
       staff_name: r.staff_id ? staffName.get(r.staff_id) ?? null : null,
       step_progress: progress.get(r.id) ?? {},
     })
@@ -215,7 +228,8 @@ export function useOrders(
         order_form_received: data.order_form_received,
         signed_bill_received: data.signed_bill_received,
         bill_cleared: false,
-        delivered: false,
+        delivered: data.delivered ?? false,
+        ...(data.staff_id ? { staff_id: data.staff_id } : {}),
         payment_status: 'Unpaid',
         order_status: 'Pending',
         created_by: data.created_by,
@@ -224,8 +238,13 @@ export function useOrders(
       .select()
       .single()
     if (err) return { success: false, error: err.message }
+    const row = created as { id: string; staff_id?: string | null }
+    // No MR was picked, but the database gives new bills the customer's MR: take it off again.
+    if (data.staff_id === null && row.staff_id) {
+      await supabase.from('orders').update({ staff_id: null }).eq('id', row.id)
+    }
     await fetchOrders()
-    return { success: true, orderId: (created as { id: string }).id }
+    return { success: true, orderId: row.id }
   }, [fetchOrders])
 
   const updateOrder = useCallback(async (id: string, data: UpdateOrderInput): Promise<OperationResult> => {
@@ -242,6 +261,7 @@ export function useOrders(
         ...(data.order_form_received !== undefined && { order_form_received: data.order_form_received }),
         ...(data.signed_bill_received !== undefined && { signed_bill_received: data.signed_bill_received }),
         ...(data.delivered !== undefined && { delivered: data.delivered }),
+        ...(data.staff_id !== undefined && { staff_id: data.staff_id || null }),
         ...(data.commission_type !== undefined && { commission_type: data.commission_type, commission_value: data.commission_value ?? null }),
       })
       .eq('id', id)

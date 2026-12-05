@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useListHref, useUrlState } from '@/hooks/useUrlState'
 import Link from 'next/link'
 import { ArrowLeft, BadgePercent, CalendarDays, CheckCircle2, FileSpreadsheet, HandCoins, History, ListChecks, Lock, Pencil, Phone, ReceiptText, Trash2, UserPlus, UserRound, Users, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
@@ -43,6 +44,8 @@ const last = 'pl-3 pr-5'
 /** One MR: who they are, their customers and bills, every collection, every payment, and how the balance moved month by month. */
 export default function StaffProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = React.use(params)
+  // Back to the list with the filters it had when you left it.
+  const listHref = useListHref('/staff')
   const { businessId, userRole } = useBusinessContext()
   const isAdmin = userRole === 'owner' || userRole === 'admin'
 
@@ -54,8 +57,8 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   const [customers, setCustomers] = useState<AssignedCustomer[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>('history')
-  const [monthFilter, setMonthFilter] = useState<string>('all')
+  const [tab, setTab] = useUrlState<Tab>('tab', 'history', ['history', 'collections', 'bills', 'payments', 'customers'])
+  const [monthFilter, setMonthFilter] = useUrlState('month', 'all')
   const [editing, setEditing] = useState(false)
   const [paying, setPaying] = useState(false)
   const [assigning, setAssigning] = useState(false)
@@ -150,7 +153,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   }
 
   const back = (
-    <Link href="/staff" className="product-link inline-flex items-center gap-1.5 text-[13.5px] font-medium">
+    <Link href={listHref} className="product-link inline-flex items-center gap-1.5 text-[13.5px] font-medium">
       <ArrowLeft size={16} aria-hidden="true" />Staff & Commission
     </Link>
   )
