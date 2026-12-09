@@ -2,7 +2,11 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
-import { PackageSearch, ArrowUpRight, CheckCircle2 } from 'lucide-react'
+import { PackageSearch, ArrowUpRight, CheckCircle2, Printer, FileSpreadsheet } from 'lucide-react'
+import { toast } from 'sonner'
+import { downloadCsv } from '@/lib/export/csv'
+import { todayIso } from '@/lib/accounts'
+import { attachStepProgress, orderExportHeader, orderExportRow } from '@/lib/orderExport'
 import { createClient } from '@/lib/supabase/client'
 import type { OrderManagement } from '@/lib/types/database'
 import { formatCurrency, formatDateShort } from '@/lib/utils/format'
@@ -31,15 +35,8 @@ export function OrderHistoryTab({ customerId, onCount }: { customerId: string; o
         .eq('customer_id', customerId)
         .order('order_date', { ascending: false })
       const rows = (data ?? []) as OrderManagement[]
-      // Ticks for steps a business added itself (missing before that migration: ignore quietly).
-      if (rows.length > 0) {
-        const { data: prog } = await supabase.from('order_step_progress').select('order_id, step_id, done').in('order_id', rows.map((o) => o.order_id))
-        const map = new Map<string, Record<string, boolean>>()
-        for (const p of (prog ?? []) as { order_id: string; step_id: string; done: boolean }[]) {
-          map.set(p.order_id, { ...(map.get(p.order_id) ?? {}), [p.step_id]: p.done })
-        }
-        for (const o of rows) o.step_progress = map.get(o.order_id) ?? {}
-      }
+      // Ticks for steps a business added itself.
+      await attachStepProgress(rows)
       if (cancelled) return
       setOrders(rows)
       setLoading(false)
@@ -57,9 +54,17 @@ export function OrderHistoryTab({ customerId, onCount }: { customerId: string; o
   }), [orders])
   const shown = filter === 'All' ? orders : orders.filter((o) => o.order_status === filter)
 
+  /** The orders on screen (with the filter applied) as a spreadsheet. */
+  function exportCsv() {
+    const name = shown[0]?.customer_name ?? 'Customer'
+    downloadCsv(`Orders ${name}${filter === 'All' ? '' : ` ${filter}`} ${todayIso()}.csv`, orderExportHeader(activeOrderSteps), shown.map(o => orderExportRow(o, activeOrderSteps)))
+    toast.success(`Downloaded ${shown.length} ${shown.length === 1 ? 'order' : 'orders'}.`)
+  }
+
   return (
     <div>
-      <div role="group" aria-label="Show orders" className="flex flex-wrap gap-2 px-5 pt-4">
+      <div className="flex flex-wrap items-center gap-2 px-5 pt-4">
+      <div role="group" aria-label="Show orders" className="flex flex-wrap gap-2">
         {(['All', 'Pending', 'Completed'] as Filter[]).map((f) => {
           const on = filter === f
           return (
@@ -70,6 +75,18 @@ export function OrderHistoryTab({ customerId, onCount }: { customerId: string; o
             </button>
           )
         })}
+      </div>
+        {!loading && shown.length > 0 && (
+          <div className="ml-auto flex flex-wrap gap-2" role="group" aria-label="Download these orders">
+            <Link href={`/print/orders/${customerId}${filter === 'All' ? '' : `?status=${filter}`}`} target="_blank" className="btn-outline" style={{ height: 36 }}>
+              <Printer size={15} aria-hidden="true" />Print / PDF
+              <span className="sr-only">(opens in a new tab)</span>
+            </Link>
+            <button type="button" className="btn-outline" style={{ height: 36 }} onClick={exportCsv}>
+              <FileSpreadsheet size={15} aria-hidden="true" />Excel
+            </button>
+          </div>
+        )}
       </div>
 
       {loading ? (

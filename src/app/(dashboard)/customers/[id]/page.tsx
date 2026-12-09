@@ -160,7 +160,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
           </>} />
         <AccountsMoneyRow b={balance} loading={false} />
         <TabbedCard id="records" label="Customer records" tabs={RECORD_TABS} active={recordTab} onChange={setRecordTab} counts={counts}>
-          {recordTab === 'ledger' && <LedgerTab customerId={customer.id} customerName={customer.business_name} mobile={customer.whatsapp_number || customer.mobile} refreshKey={refreshKey} onCount={onLedger} />}
+          {recordTab === 'ledger' && <LedgerTab customerId={customer.id} customerName={customer.business_name} mobile={customer.whatsapp_number || customer.mobile} refreshKey={refreshKey} onCount={onLedger} onChanged={afterMoney} />}
           {recordTab === 'due' && <BillsDueTab customerId={customer.id} customerName={customer.business_name} mobile={customer.whatsapp_number || customer.mobile} refreshKey={refreshKey} onCount={onDue} onReceive={(orderId) => setReceipt({ mode: 'receipt', orderId })} />}
           {recordTab === 'vouchers' && <ReceiptsNotesTab customerId={customer.id} refreshKey={refreshKey} onCount={onVouchers} onChanged={afterMoney} />}
           {recordTab === 'orders' && <OrderHistoryTab customerId={customer.id} onCount={onOrders} />}

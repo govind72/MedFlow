@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/client'
-import { toNumbers, todayIso } from '@/lib/accounts'
+import { money, round2, toNumbers, todayIso } from '@/lib/accounts'
 
 export interface Staff {
   id: string
@@ -100,4 +100,59 @@ export function shiftMonth(month: string, by: number): string {
 export function monthLabel(month: string): string {
   const [y, m] = month.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
+
+/** One line of an MR's ledger: commission earned on a collection (credit) or a payment to the MR (debit). */
+export interface StaffLedgerRow {
+  key: string
+  date: string
+  kind: 'commission' | 'payment'
+  /** Receipt no. for commission, payment reference for a payment. */
+  doc: string | null
+  particulars: string
+  /** Paid to the MR. */
+  debit: number
+  /** Commission earned. */
+  credit: number
+  /** Still owed to the MR after this line (negative = paid in advance). */
+  balance: number
+  receiptId?: string
+  customerId?: string
+}
+
+/**
+ * MR ledger for a period: balance brought forward, every commission and payment
+ * in date order with a running balance, and the totals. Empty from/to = no limit.
+ */
+export function buildStaffLedger(lines: CommissionLine[], payments: StaffPayment[], from: string | null, to: string | null) {
+  type Raw = Omit<StaffLedgerRow, 'balance'> & { order: string }
+  const raw: Raw[] = [
+    ...lines.map(l => ({
+      key: `c-${l.payment_id}`, date: l.payment_date, kind: 'commission' as const, doc: l.receipt_no,
+      particulars: `${l.customer_name}, bill ${l.bill_number ?? '—'}: ${l.basis === 'amount' ? 'fixed' : `${l.rate}%`} on ${money(l.collected)} collected`,
+      debit: 0, credit: l.commission, receiptId: l.receipt_id, customerId: l.customer_id, order: `0-${l.receipt_no}`,
+    })),
+    ...payments.map(p => ({
+      key: `p-${p.id}`, date: p.paid_on, kind: 'payment' as const, doc: p.reference || null,
+      particulars: ['Paid', p.mode, p.notes].filter(Boolean).join(', '),
+      debit: p.amount, credit: 0, order: `1-${p.created_at}`,
+    })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.order.localeCompare(b.order))
+
+  let opening = 0
+  let running = 0
+  let debit = 0
+  let credit = 0
+  const rows: StaffLedgerRow[] = []
+  for (const r of raw) {
+    if (to && r.date > to) continue
+    running = round2(running + r.credit - r.debit)
+    if (from && r.date < from) { opening = running; continue }
+    debit += r.debit
+    credit += r.credit
+    const { order: _order, ...rest } = r
+    void _order
+    rows.push({ ...rest, balance: running })
+  }
+  return { opening, rows, debit: round2(debit), credit: round2(credit), closing: round2(opening + credit - debit) }
 }

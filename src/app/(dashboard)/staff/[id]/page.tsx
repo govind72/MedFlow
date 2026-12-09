@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useListHref, useUrlState } from '@/hooks/useUrlState'
 import Link from 'next/link'
-import { ArrowLeft, BadgePercent, CalendarDays, CheckCircle2, FileSpreadsheet, HandCoins, History, ListChecks, Lock, Pencil, Phone, ReceiptText, Trash2, UserPlus, UserRound, Users, Wallet } from 'lucide-react'
+import { ArrowLeft, BadgePercent, BookOpen, CalendarDays, CheckCircle2, FileSpreadsheet, HandCoins, History, ListChecks, Lock, Pencil, Phone, ReceiptText, Trash2, UserPlus, UserRound, Users, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { KpiCard } from '@/components/dashboard/KpiCard'
 import { ListCard } from '@/components/shared/ListCard'
@@ -14,14 +14,16 @@ import { StaffModal } from '@/components/staff/StaffModal'
 import { StaffPaymentModal } from '@/components/staff/StaffPaymentModal'
 import { AssignCustomersModal } from '@/components/staff/AssignCustomersModal'
 import { BalanceText, StaffAvatar, billCommissionLabel } from '@/components/staff/StaffBits'
+import { StaffLedgerTab } from '@/components/staff/StaffLedgerTab'
 import { createClient } from '@/lib/supabase/client'
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { fmtDate, money, round2, toNumbers } from '@/lib/accounts'
 import { type CommissionLine, type Staff, type StaffBalance, type StaffPayment, BASIS_LABEL, fetchStaff, monthLabel, monthStart, staffError } from '@/lib/staff'
 import { downloadCsv } from '@/lib/export/csv'
 
-type Tab = 'history' | 'collections' | 'bills' | 'payments' | 'customers'
+type Tab = 'ledger' | 'history' | 'collections' | 'bills' | 'payments' | 'customers'
 const TABS: TabDef<Tab>[] = [
+  { key: 'ledger', label: 'Ledger', Icon: BookOpen },
   { key: 'history', label: 'Monthly History', Icon: CalendarDays },
   { key: 'collections', label: 'Collections', Icon: ListChecks },
   { key: 'bills', label: 'Bills', Icon: ReceiptText },
@@ -57,7 +59,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   const [customers, setCustomers] = useState<AssignedCustomer[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useUrlState<Tab>('tab', 'history', ['history', 'collections', 'bills', 'payments', 'customers'])
+  const [tab, setTab] = useUrlState<Tab>('tab', 'ledger', ['ledger', 'history', 'collections', 'bills', 'payments', 'customers'])
   const [monthFilter, setMonthFilter] = useUrlState('month', 'all')
   const [editing, setEditing] = useState(false)
   const [paying, setPaying] = useState(false)
@@ -140,6 +142,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   function exportCsv() {
     if (!staff) return
     const n = staff.name
+    if (tab === 'ledger') return
     if (tab === 'history') downloadCsv(`${n} monthly history.csv`, ['Month', 'Bills collected', 'Collected', 'Commission earned', 'Paid', 'Balance at month end'],
       history.map(h => [monthLabel(h.month), h.bills, h.collected.toFixed(2), h.earned.toFixed(2), h.paid.toFixed(2), h.closing.toFixed(2)]))
     else if (tab === 'collections') downloadCsv(`${n} collections${monthFilter === 'all' ? '' : ` ${monthLabel(monthFilter)}`}.csv`, ['Date', 'Receipt', 'Bill', 'Bill amount', 'Customer', 'Collected', 'Commission basis', 'Rate %', 'Commission'],
@@ -192,7 +195,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   }
 
   const muted = <span style={{ color: 'var(--text-muted)' }}>—</span>
-  const counts: Partial<Record<Tab, number>> = { collections: lines.length, bills: bills.length, payments: payments.length, customers: customers.length }
+  const counts: Partial<Record<Tab, number>> = { ledger: lines.length + payments.length, collections: lines.length, bills: bills.length, payments: payments.length, customers: customers.length }
 
   return (
     <div className="space-y-6">
@@ -249,9 +252,11 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
 
       {/* 3. Everything that happened */}
       <section aria-labelledby="staff-records" className="space-y-4">
-        <SectionTitle id="staff-records" icon={History} title="History" sub="Month by month, every collection, bill, payment and customer"
-          actions={<button type="button" className="btn-outline" onClick={exportCsv} disabled={loading}><FileSpreadsheet size={16} aria-hidden="true" />Excel</button>} />
+        <SectionTitle id="staff-records" icon={History} title="History" sub="Ledger, month by month, every collection, bill, payment and customer"
+          actions={tab === 'ledger' ? undefined : <button type="button" className="btn-outline" onClick={exportCsv} disabled={loading}><FileSpreadsheet size={16} aria-hidden="true" />Excel</button>} />
         <TabbedCard id="staff" label="Staff records" tabs={TABS} active={tab} onChange={setTab} counts={counts}>
+          {tab === 'ledger' && <StaffLedgerTab staffId={staff.id} staffName={staff.name} lines={lines} payments={payments} />}
+
           {tab === 'history' && (history.length === 0 ? <EmptyState icon={CalendarDays} title="No history yet" description="Collections on this MR’s bills and payments you make will build up here month by month." /> : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse" style={{ minWidth: 720 }}>

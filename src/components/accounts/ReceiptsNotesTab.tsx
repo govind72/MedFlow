@@ -1,5 +1,6 @@
 'use client'
 
+import { useLedgerEditable } from '@/lib/ledgerLock'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
@@ -159,6 +160,7 @@ export function CancelVoucherDialog({ voucher, onClose, onDone }: { voucher: Vou
 export function ReceiptsNotesTab({ customerId, refreshKey, onCount, onChanged }: { customerId: string; refreshKey?: number; onCount?: (n: number) => void; onChanged?: () => void }) {
   const { userRole } = useBusinessContext()
   const isAdmin = userRole === 'owner' || userRole === 'admin'
+  const ledgerLock = useLedgerEditable()
   const [receipts, setReceipts] = useState<Receipt[]>([])
   const [notes, setNotes] = useState<CustomerNote[]>([])
   const [loading, setLoading] = useState(true)
@@ -185,7 +187,7 @@ export function ReceiptsNotesTab({ customerId, refreshKey, onCount, onChanged }:
   if (rows.length === 0) return <EmptyState icon={ReceiptIndianRupee} title="No receipts or notes yet" description="Record a receipt when this customer pays, or a credit note for returns." />
   return (
     <>
-      <VoucherTable rows={rows} onCancel={isAdmin ? setCancelling : undefined} />
+      <VoucherTable rows={rows} onCancel={isAdmin && ledgerLock.allowed !== false ? setCancelling : undefined} />
       <CancelVoucherDialog voucher={cancelling} onClose={() => setCancelling(null)} onDone={() => { setCancelling(null); setTick(t => t + 1); onChanged?.() }} />
     </>
   )

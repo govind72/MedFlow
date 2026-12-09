@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { PackageSearch, Pencil, Trash2, ListPlus, ListChecks } from 'lucide-react'
+import { Fragment } from 'react'
+import { PackageSearch, Pencil, Trash2, ListPlus, ListChecks, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react'
 import type { Product } from '@/lib/types/database'
 import { formatCurrency, formatNumber } from '@/lib/utils/format'
 import { CategoryBadge } from './CategoryBadge'
@@ -18,17 +19,49 @@ interface ProductTableProps {
   listedIds?: Set<string>
   onToggleList?: (product: Product) => void
   searchQuery?: string
+  /** Column headings become sort buttons; with groupCounts, rows are grouped under a heading per category. */
+  sort?: { key: SortKey; dir: SortDir; onSort: (key: SortKey) => void; groupCounts?: Record<string, number> }
 }
 
-const HEADERS: { label: string; align?: 'right' }[] = [
-  { label: 'Product' },
-  { label: 'Category' },
-  { label: 'Manufacturer' },
-  { label: 'Price', align: 'right' },
-  { label: 'Margin', align: 'right' },
-  { label: 'Min. order', align: 'right' },
+export type SortKey = 'recent' | 'name' | 'category' | 'manufacturer' | 'price' | 'margin' | 'moq'
+export type SortDir = 'asc' | 'desc'
+
+const HEADERS: { label: string; align?: 'right'; sortKey?: SortKey }[] = [
+  { label: 'Product', sortKey: 'name' },
+  { label: 'Category', sortKey: 'category' },
+  { label: 'Manufacturer', sortKey: 'manufacturer' },
+  { label: 'Price', align: 'right', sortKey: 'price' },
+  { label: 'Margin', align: 'right', sortKey: 'margin' },
+  { label: 'Min. order', align: 'right', sortKey: 'moq' },
   { label: 'Actions', align: 'right' },
 ]
+
+const byName = (a: Product, b: Product) => a.product_name.localeCompare(b.product_name, 'en', { sensitivity: 'base', numeric: true })
+const text = (v: string | null | undefined) => (v ?? '').trim()
+
+/**
+ * Sort products by one column, ascending or descending. Ties (and the products
+ * inside each category) stay in A to Z name order; empty text values go last.
+ */
+export function sortProducts(list: Product[], key: SortKey, dir: SortDir, categoryLabel: (code: string) => string): Product[] {
+  const sign = dir === 'asc' ? 1 : -1
+  const cmpText = (x: string, y: string) => {
+    if (!x !== !y) return x ? -1 : 1
+    return sign * x.localeCompare(y, 'en', { sensitivity: 'base', numeric: true })
+  }
+  const cmp = (a: Product, b: Product): number => {
+    switch (key) {
+      case 'name': return sign * byName(a, b)
+      case 'category': return cmpText(categoryLabel(a.category), categoryLabel(b.category))
+      case 'manufacturer': return cmpText(text(a.manufacturer || a.company), text(b.manufacturer || b.company))
+      case 'price': return sign * (a.selling_price - b.selling_price)
+      case 'margin': return sign * (marginOf(a).pct - marginOf(b).pct)
+      case 'moq': return sign * (a.moq - b.moq)
+      default: return sign * a.created_at.localeCompare(b.created_at)
+    }
+  }
+  return [...list].sort((a, b) => cmp(a, b) || byName(a, b))
+}
 
 export const units = (n: number) => `${formatNumber(n)} ${n === 1 ? 'unit' : 'units'}`
 
@@ -56,8 +89,9 @@ function SkeletonRow() {
   )
 }
 
-export function ProductTable({ products, loading, thumbs = {}, onEdit, onDelete, searchQuery = '', listedIds, onToggleList }: ProductTableProps) {
+export function ProductTable({ products, loading, thumbs = {}, onEdit, onDelete, searchQuery = '', listedIds, onToggleList, sort }: ProductTableProps) {
   const isEmpty = !loading && products.length === 0
+  const groups = sort?.groupCounts
 
   return (
     <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', boxShadow: '0 1px 2px rgba(15,28,46,0.04)' }}>
@@ -65,11 +99,23 @@ export function ProductTable({ products, loading, thumbs = {}, onEdit, onDelete,
         <table className="w-full border-collapse" style={{ minWidth: 920 }}>
           <thead>
             <tr style={{ background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-color)' }}>
-              {HEADERS.map((h) => (
-                <th key={h.label} scope="col" className="micro-label px-4 py-3 whitespace-nowrap" style={{ textAlign: h.align ?? 'left' }}>
-                  {h.label === 'Actions' ? <span className="sr-only">Actions</span> : h.label}
-                </th>
-              ))}
+              {HEADERS.map((h) => {
+                const on = !!sort && !!h.sortKey && sort.key === h.sortKey
+                const Icon = !on ? ArrowUpDown : sort!.dir === 'asc' ? ArrowUp : ArrowDown
+                return (
+                  <th key={h.label} scope="col" className="micro-label px-4 py-3 whitespace-nowrap" style={{ textAlign: h.align ?? 'left' }}
+                    aria-sort={on ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                    {h.label === 'Actions' ? <span className="sr-only">Actions</span> : sort && h.sortKey ? (
+                      <button type="button" onClick={() => sort.onSort(h.sortKey!)} className="sort-head inline-flex items-center gap-1 rounded-md"
+                        style={{ color: on ? 'var(--teal-500)' : 'inherit', font: 'inherit', letterSpacing: 'inherit', textTransform: 'inherit', flexDirection: h.align === 'right' ? 'row-reverse' : 'row' }}
+                        title={`Sort by ${h.label.toLowerCase()}`}>
+                        {h.label}
+                        <Icon size={12} aria-hidden="true" style={{ opacity: on ? 1 : 0.45 }} />
+                      </button>
+                    ) : h.label}
+                  </th>
+                )
+              })}
             </tr>
           </thead>
           <tbody>
@@ -90,11 +136,25 @@ export function ProductTable({ products, loading, thumbs = {}, onEdit, onDelete,
                 </td>
               </tr>
             ) : (
-              products.map((p) => {
+              products.map((p, i) => {
                 const m = marginOf(p)
                 const href = `/products/${p.id}`
+                const newGroup = !!groups && (i === 0 || products[i - 1].category !== p.category)
                 return (
-                  <tr key={p.id} className="product-row" style={{ borderBottom: '1px solid var(--border-color)' }}>
+                  <Fragment key={p.id}>
+                  {newGroup && (
+                    <tr style={{ background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-color)' }}>
+                      <th scope="colgroup" colSpan={HEADERS.length} className="px-4 py-2 text-left font-normal">
+                        <span className="inline-flex items-center gap-2">
+                          <CategoryBadge category={p.category} />
+                          <span className="text-[12.5px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                            {groups[p.category] ?? 0} {(groups[p.category] ?? 0) === 1 ? 'product' : 'products'}
+                          </span>
+                        </span>
+                      </th>
+                    </tr>
+                  )}
+                  <tr className="product-row" style={{ borderBottom: '1px solid var(--border-color)' }}>
                     {/* Product: photo, name (opens the profile), salt */}
                     <td className="px-4 py-3" style={{ maxWidth: 340 }}>
                       <div className="flex items-center gap-3 min-w-0">
@@ -159,6 +219,7 @@ export function ProductTable({ products, loading, thumbs = {}, onEdit, onDelete,
                       </div>
                     </td>
                   </tr>
+                  </Fragment>
                 )
               })
             )}

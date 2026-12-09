@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { BookOpen, Printer, FileSpreadsheet, MessageCircle } from 'lucide-react'
+import { BookOpen, Printer, FileSpreadsheet, MessageCircle, Trash2, Lock } from 'lucide-react'
+import { useLedgerEditable } from '@/lib/ledgerLock'
+import { RemoveLedgerEntryDialog } from './RemoveLedgerEntryDialog'
 import { createClient } from '@/lib/supabase/client'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { downloadCsv } from '@/lib/export/csv'
@@ -12,8 +14,8 @@ import {
 import { useBusinessContext } from '@/contexts/BusinessContext'
 import { useUrlState } from '@/hooks/useUrlState'
 
-type Preset = 'fy' | 'last_fy' | '90' | 'all' | 'custom'
-const PRESETS: { id: Preset; label: string }[] = [
+export type Preset = 'fy' | 'last_fy' | '90' | 'all' | 'custom'
+export const PRESETS: { id: Preset; label: string }[] = [
   { id: 'fy', label: 'This financial year' },
   { id: 'last_fy', label: 'Last financial year' },
   { id: '90', label: 'Last 90 days' },
@@ -21,7 +23,7 @@ const PRESETS: { id: Preset; label: string }[] = [
   { id: 'custom', label: 'Custom' },
 ]
 
-function rangeFor(p: Preset): { from: string; to: string } {
+export function rangeFor(p: Preset): { from: string; to: string } {
   const t = todayIso()
   const fy = fyStart(t)
   if (p === 'fy') return { from: fy, to: t }
@@ -39,10 +41,17 @@ const TYPE_TONE: Record<LedgerEntry['entry_type'], { bg: string; fg: string }> =
 }
 
 /** Tally-style statement for one customer: every bill, receipt and note with a running balance. */
-export function LedgerTab({ customerId, customerName, mobile, refreshKey, onCount }: {
+export function LedgerTab({ customerId, customerName, mobile, refreshKey, onCount, onChanged }: {
   customerId: string; customerName: string; mobile?: string | null; refreshKey?: number; onCount?: (n: number) => void
+  /** After an entry is removed, so balances elsewhere on the page reload. */
+  onChanged?: () => void
 }) {
-  const { businessName } = useBusinessContext()
+  const { businessName, userRole } = useBusinessContext()
+  const isAdmin = userRole === 'owner' || userRole === 'admin'
+  const ledgerLock = useLedgerEditable()
+  // Owners and admins get a Remove button on each line while Settings allows it.
+  const canRemove = isAdmin && ledgerLock.allowed === true
+  const [removing, setRemoving] = useState<LedgerEntry | null>(null)
   const [entries, setEntries] = useState<LedgerEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -134,7 +143,8 @@ export function LedgerTab({ customerId, customerName, mobile, refreshKey, onCoun
                 <th scope="col" className="micro-label px-3 py-2.5 text-left">Document</th>
                 <th scope="col" className="micro-label px-3 py-2.5 text-right">Debit</th>
                 <th scope="col" className="micro-label px-3 py-2.5 text-right">Credit</th>
-                <th scope="col" className="micro-label pl-3 pr-5 py-2.5 text-right">Balance</th>
+                <th scope="col" className={`micro-label pl-3 ${canRemove ? 'pr-3' : 'pr-5'} py-2.5 text-right`}>Balance</th>
+                {canRemove && <th scope="col" className="pl-1 pr-4 py-2.5"><span className="sr-only">Remove</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -142,6 +152,7 @@ export function LedgerTab({ customerId, customerName, mobile, refreshKey, onCoun
                 <td className="pl-5 pr-3 py-2.5 text-[13.5px] whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>{range.from ? fmtDate(range.from) : '—'}</td>
                 <td className="px-3 py-2.5 text-[13.5px] font-semibold" style={{ color: 'var(--text-secondary)' }} colSpan={4}>Balance brought forward</td>
                 <td className="pl-3 pr-5 py-2.5 text-right text-[13.5px] font-semibold tabular-nums whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{drCr(st.opening)}</td>
+                {canRemove && <td />}
               </tr>
               {st.rows.map(r => {
                 const tone = TYPE_TONE[r.entry_type]
@@ -162,12 +173,20 @@ export function LedgerTab({ customerId, customerName, mobile, refreshKey, onCoun
                     </td>
                     <td className="px-3 py-2.5 text-right text-[13.5px] tabular-nums whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{r.debit ? money(r.debit) : ''}</td>
                     <td className="px-3 py-2.5 text-right text-[13.5px] tabular-nums whitespace-nowrap" style={{ color: 'var(--success-text)' }}>{r.credit ? money(r.credit) : ''}</td>
-                    <td className="pl-3 pr-5 py-2.5 text-right text-[13.5px] font-semibold tabular-nums whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{drCr(r.balance)}</td>
+                    <td className={`pl-3 ${canRemove ? 'pr-3' : 'pr-5'} py-2.5 text-right text-[13.5px] font-semibold tabular-nums whitespace-nowrap`} style={{ color: 'var(--text-primary)' }}>{drCr(r.balance)}</td>
+                    {canRemove && (
+                      <td className="pl-1 pr-4 py-2 text-right">
+                        <button type="button" className="row-icon-btn row-icon-btn--danger" style={{ width: 32, height: 32 }} onClick={() => setRemoving(r)}
+                          aria-label={`Remove ${r.entry_type === 'opening' ? 'opening balance' : `${ENTRY_LABEL[r.entry_type]} ${r.doc_no ?? ''}`} of ${money(r.debit || r.credit)}`} title="Remove from ledger">
+                          <Trash2 size={15} aria-hidden="true" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 )
               })}
               {st.rows.length === 0 && (
-                <tr><td colSpan={6} className="px-5 py-6 text-center text-sm" style={{ color: 'var(--text-muted)' }}>No entries in this period.</td></tr>
+                <tr><td colSpan={canRemove ? 7 : 6} className="px-5 py-6 text-center text-sm" style={{ color: 'var(--text-muted)' }}>No entries in this period.</td></tr>
               )}
             </tbody>
             <tfoot>
@@ -176,12 +195,19 @@ export function LedgerTab({ customerId, customerName, mobile, refreshKey, onCoun
                 <td className="px-3 py-3 text-right text-[13.5px] font-bold tabular-nums">{money(st.debit)}</td>
                 <td className="px-3 py-3 text-right text-[13.5px] font-bold tabular-nums" style={{ color: 'var(--success-text)' }}>{money(st.credit)}</td>
                 <td className="pl-3 pr-5 py-3 text-right text-[14px] font-extrabold tabular-nums" style={{ color: st.closing > 0 ? 'var(--danger-text)' : 'var(--success-text)' }}>{drCr(st.closing)}</td>
+                {canRemove && <td style={{ background: 'var(--bg-subtle)' }} />}
               </tr>
             </tfoot>
           </table>
-          <p className="px-5 py-2.5 text-[12px]" style={{ color: 'var(--text-muted)' }}>Dr means the customer owes you. Cr means you hold their advance.</p>
+          <p className="flex flex-wrap items-center gap-x-1.5 px-5 py-2.5 text-[12px]" style={{ color: 'var(--text-muted)' }}>
+            Dr means the customer owes you. Cr means you hold their advance.
+            {isAdmin && ledgerLock.allowed === false && (
+              <span className="inline-flex items-center gap-1"><Lock size={12} aria-hidden="true" />The ledger is locked, so entries can’t be removed. <Link href="/settings?tab=accounts" className="product-link">Change in Settings</Link></span>
+            )}
+          </p>
         </div>
       )}
+      <RemoveLedgerEntryDialog entry={removing} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); onChanged?.() }} />
     </div>
   )
 }

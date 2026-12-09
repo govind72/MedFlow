@@ -21,6 +21,8 @@ export interface Business {
   whatsapp_number?: string | null
   /** The order message, editable in Settings; empty = the built-in message. */
   whatsapp_order_template?: string | null
+  /** false = the customer ledger is final: nothing can be removed (Settings → Accounts). */
+  ledger_edit_allowed?: boolean
   is_active: boolean
   created_at: string
   updated_at: string

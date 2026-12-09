@@ -2,7 +2,7 @@
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useMemo, useState } from 'react'
-import { Package, Plus, Search, XCircle } from 'lucide-react'
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Package, Plus, Search, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { useOpenFromQuery } from '@/hooks/useOpenFromQuery'
 import { useProducts } from '@/hooks/useProducts'
@@ -11,7 +11,7 @@ import { useLookups } from '@/contexts/LookupsContext'
 import type { Product } from '@/lib/types/database'
 import { productPayload, type ProductFormData } from '@/components/products/AddEditProductModal'
 import { CategoryTabs } from '@/components/products/CategoryTabs'
-import { ProductTable, marginOf } from '@/components/products/ProductTable'
+import { ProductTable, sortProducts, type SortDir, type SortKey } from '@/components/products/ProductTable'
 import { AddEditProductModal } from '@/components/products/AddEditProductModal'
 import { DeleteProductDialog } from '@/components/products/DeleteProductDialog'
 import { ListPagination } from '@/components/ui/list-pagination'
@@ -20,21 +20,33 @@ import { AddToListModal } from '@/components/catalogue/AddToListModal'
 import { useProductList } from '@/hooks/useProductList'
 import { ProductListActions } from '@/components/catalogue/ProductListActions'
 
-type SortKey = 'recent' | 'name' | 'price_desc' | 'price_asc' | 'margin_asc'
-const SORTS: { value: SortKey; label: string }[] = [
-  { value: 'recent', label: 'Recently added' },
-  { value: 'name', label: 'Name (A–Z)' },
-  { value: 'price_desc', label: 'Price, high to low' },
-  { value: 'price_asc', label: 'Price, low to high' },
-  { value: 'margin_asc', label: 'Lowest margin first' },
+const SORT_KEYS = ['recent', 'name', 'category', 'manufacturer', 'price', 'margin', 'moq'] as const
+const SORTS: { value: SortKey; label: string; text?: boolean }[] = [
+  { value: 'recent', label: 'Date added' },
+  { value: 'name', label: 'Name', text: true },
+  { value: 'category', label: 'Category', text: true },
+  { value: 'manufacturer', label: 'Manufacturer', text: true },
+  { value: 'price', label: 'Price' },
+  { value: 'margin', label: 'Margin' },
+  { value: 'moq', label: 'Min. order' },
 ]
+
+/** Words for the two directions of each sort, e.g. A to Z for names. */
+function dirLabel(sort: SortKey, dir: SortDir): string {
+  if (sort === 'recent') return dir === 'asc' ? 'Oldest first' : 'Newest first'
+  if (SORTS.find(s => s.value === sort)?.text) return dir === 'asc' ? 'A to Z' : 'Z to A'
+  return dir === 'asc' ? 'Low to high' : 'High to low'
+}
 
 export default function ProductsPage() {
   const { getCategory } = useLookups()
   // Kept in the address bar, so they are still set after opening a product and coming back.
   const [activeCategory, setActiveCategory] = useUrlState('cat', 'ALL')
   const [searchQuery, setSearchQuery] = useUrlState('q', '')
-  const [sort, setSort] = useUrlState<SortKey>('sort', 'recent', ['recent', 'name', 'price_desc', 'price_asc', 'margin_asc'])
+  const [sort, setSort] = useUrlState<SortKey>('sort', 'recent', SORT_KEYS)
+  // Date added starts newest first; everything else starts A to Z / low to high.
+  const [dirParam, setDirParam] = useUrlState<SortDir | ''>('dir', '', ['asc', 'desc'])
+  const dir: SortDir = dirParam || (sort === 'recent' ? 'desc' : 'asc')
   const [page, setPage] = useUrlNumber('page', 1)
   const [pageSize, setPageSize] = useUrlNumber('size', 25, { allowed: [25, 50, 100] })
   const [addModalOpen, setAddModalOpen] = useState(false)
@@ -48,16 +60,24 @@ export default function ProductsPage() {
 
   const { filteredProducts, counts, loading, addProduct, updateProduct, deleteProduct } = useProducts(activeCategory, searchQuery)
 
-  const sorted = useMemo(() => {
-    const list = [...filteredProducts]
-    switch (sort) {
-      case 'name': return list.sort((a, b) => a.product_name.localeCompare(b.product_name))
-      case 'price_desc': return list.sort((a, b) => b.selling_price - a.selling_price)
-      case 'price_asc': return list.sort((a, b) => a.selling_price - b.selling_price)
-      case 'margin_asc': return list.sort((a, b) => marginOf(a).pct - marginOf(b).pct)
-      default: return list
-    }
-  }, [filteredProducts, sort])
+  const sorted = useMemo(
+    () => sortProducts(filteredProducts, sort, dir, (code) => getCategory(code).label),
+    [filteredProducts, sort, dir, getCategory],
+  )
+
+  // Products per category in the whole sorted list, for the group headings.
+  const groupCounts = useMemo(() => {
+    const out: Record<string, number> = {}
+    for (const p of sorted) out[p.category] = (out[p.category] ?? 0) + 1
+    return out
+  }, [sorted])
+
+  /** Pick a sort; picking the one already on flips its direction (used by the column headings). */
+  function chooseSort(next: SortKey) {
+    if (next === sort) setDirParam(dir === 'asc' ? 'desc' : 'asc')
+    else { setSort(next); setDirParam('') }
+    setPage(1)
+  }
 
   const pages = Math.max(1, Math.ceil(sorted.length / pageSize))
   const current = Math.min(page, pages)
@@ -149,12 +169,17 @@ export default function ProductsPage() {
             </button>
           )}
         </div>
-        <label className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-muted)' }}>
-          Sort
-          <select value={sort} onChange={(e) => { setSort(e.target.value as SortKey); setPage(1) }} className="form-input" style={{ width: 'auto', height: 40, paddingRight: 30 }}>
+        <div className="flex items-center gap-2">
+          <label htmlFor="product-sort" className="text-[13px]" style={{ color: 'var(--text-muted)' }}>Sort by</label>
+          <select id="product-sort" value={sort} onChange={(e) => { setSort(e.target.value as SortKey); setDirParam(''); setPage(1) }} className="form-input" style={{ width: 'auto', height: 40, paddingRight: 30 }}>
             {SORTS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
-        </label>
+          <button type="button" className="btn-outline" style={{ height: 40 }} onClick={() => { setDirParam(dir === 'asc' ? 'desc' : 'asc'); setPage(1) }}
+            aria-label={`Order: ${dirLabel(sort, dir)}. Switch to ${dirLabel(sort, dir === 'asc' ? 'desc' : 'asc')}`}>
+            {dir === 'asc' ? <ArrowUpNarrowWide size={16} aria-hidden="true" /> : <ArrowDownWideNarrow size={16} aria-hidden="true" />}
+            {dirLabel(sort, dir)}
+          </button>
+        </div>
         {!loading && <p className="ml-auto text-sm tabular-nums" style={{ color: 'var(--text-secondary)' }} aria-live="polite">{resultLabel}</p>}
       </div>
 
@@ -162,6 +187,7 @@ export default function ProductsPage() {
         <ProductTable
           products={pageRows}
           loading={loading}
+          sort={{ key: sort, dir, onSort: chooseSort, groupCounts: sort === 'category' ? groupCounts : undefined }}
           thumbs={thumbs}
           onEdit={(p) => { setSelectedProduct(p); setEditModalOpen(true) }}
           onDelete={(p) => { setSelectedProduct(p); setDeleteDialogOpen(true) }}

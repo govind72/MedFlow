@@ -1,5 +1,6 @@
 'use client'
 
+import { useLedgerEditable } from '@/lib/ledgerLock'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ReceiptIndianRupee, Wallet, FileMinus2, FilePlus2, FileSpreadsheet, Banknote } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -34,6 +35,7 @@ function periodRange(p: Period) {
 export default function AccountsPage() {
   const { businessId, userRole } = useBusinessContext()
   const isAdmin = userRole === 'owner' || userRole === 'admin'
+  const ledgerLock = useLedgerEditable()
   const [rows, setRows] = useState<Voucher[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -142,7 +144,7 @@ export default function AccountsPage() {
             ? <EmptyState icon={ReceiptIndianRupee} title="Nothing in this view" description="Older receipts and notes may be outside the period or filter you picked."
                 action={<button type="button" className="btn-outline" onClick={() => { setPeriod('all'); setKind('all'); setQ(''); setPage(1) }}>Show all time</button>} />
             : <EmptyState icon={ReceiptIndianRupee} title="Nothing here yet" description="Receipts and notes you record will show here." action={<button type="button" className="btn-primary" onClick={() => setReceiptOpen(true)}><Wallet size={16} aria-hidden="true" />Record Receipt</button>} />)
-          : <VoucherTable rows={shown} showCustomer onCancel={isAdmin ? setCancelling : undefined} />}
+          : <VoucherTable rows={shown} showCustomer onCancel={isAdmin && ledgerLock.allowed !== false ? setCancelling : undefined} />}
       </ListCard>
       <ListPagination page={page} pageSize={pageSize} total={filtered.length} noun="entries" onPage={setPage} onPageSize={s => { setPageSize(s); setPage(1) }} />
 
